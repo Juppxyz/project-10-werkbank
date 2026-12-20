@@ -6,6 +6,7 @@ import { canEditMap } from '#lib/server/rechte.js';
 import { eintragen, chronikDerKarte } from '#lib/server/chronik.js';
 import { formOk, groesseOk, symbolOk } from '#lib/mindmap.js';
 import { rateLimited } from '#lib/server/auth.js';
+import { knotenDerKarte } from '#lib/server/karten.js';
 
 function loadMap(id) {
 	const map = db.prepare('SELECT * FROM maps WHERE id = ?').get(Number(id));
@@ -14,13 +15,7 @@ function loadMap(id) {
 	return { map, department };
 }
 
-const nodesOf = (mapId) =>
-	db
-		.prepare(
-			`SELECT n.id, n.parent_id, n.text, n.x, n.y, n.color, n.shape, n.size, n.icon, n.collapsed, n.updated_at, u.name AS updated_by_name
-			 FROM nodes n LEFT JOIN users u ON u.id = n.updated_by WHERE n.map_id = ? ORDER BY n.id`
-		)
-		.all(mapId);
+const nodesOf = knotenDerKarte;
 
 const num = (v) => (Number.isFinite(Number(v)) ? Math.max(-100000, Math.min(100000, Number(v))) : 0);
 const color = (v) => (/^#[0-9a-fA-F]{6}$/.test(String(v)) ? String(v) : '#ffffff');
@@ -144,6 +139,8 @@ export async function POST({ params, request, locals }) {
 		const stmt = db.prepare(
 			'INSERT INTO nodes (map_id, parent_id, text, x, y, color, shape, size, icon, collapsed, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 		);
+		// Nur Aufgaben ohne Idee aus derselben Abteilung wieder anhängen (nichts Fremdes übernehmen)
+		const neuVerknuepfen = db.prepare('UPDATE tasks SET node_id = ? WHERE id = ? AND node_id IS NULL AND department_id = ?');
 		db.transaction(() => {
 			for (const k of list) {
 				if (!k || typeof k !== 'object') error(400, 'Ungültige Idee');
@@ -160,6 +157,8 @@ export async function POST({ params, request, locals }) {
 				);
 				ids.set(key, Number(res.lastInsertRowid));
 				tiefe.set(key, d);
+				// Rückgängig: Aufgabe wieder an die zurückgeholte Idee hängen
+				if (b.grund === 'rueckgaengig' && k.task_id) neuVerknuepfen.run(Number(res.lastInsertRowid), Number(k.task_id), map.department_id);
 			}
 		})();
 		const erster = list[0];

@@ -1,9 +1,9 @@
 # ⚒️ Werkbank
 
-Die interne Plattform für unser Modpack-Team: Mindmaps, Aufgaben-Brett und Abteilungen. Im Block-Look, angelehnt an das Minecraft-Inventar.
+Die interne Plattform für unser Modpack-Team: Mindmaps, Aufgaben-Brett, Notizen, Mod-Liste und Abteilungen. Im Block-Look, angelehnt an das Minecraft-Inventar.
 Anmeldung nur über Discord und nur mit Einladung.
 
-## Was kann sie (Version 0.3)?
+## Was kann sie (Version 0.5)?
 
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
 - **Abteilungen** mit eigenem Block-Symbol (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
@@ -11,6 +11,9 @@ Anmeldung nur über Discord und nur mit Einladung.
 - **Mindmap-Editor**: Doppelklick bearbeitet den Text, Rückgängig/Wiederholen (Strg+Z / Strg+Y), Formen, Farben, Größen und Symbole, Ideen per Ziehen an andere hängen, Äste einklappen, Kopieren/Einfügen (auch eingerückte Listen aus ChatGPT oder Claude), Aufräumen, Suche. Die Hilfe-Tafel in der Karte zeigt alle Tastenkürzel.
 - **Chronik**: Neben jeder Mindmap steht live, wer wann was gemacht hat (Idee angelegt, umbenannt, verschoben, umgefärbt, umgehängt, eingefügt, gelöscht). Auf der Abteilungsseite gibt es die Chronik aller Karten, auch gelöschter.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
+- **Idee wird Aufgabe**: In der Mindmap eine Idee auswählen und „⛏️ Als Aufgabe“ klicken. Die Aufgabe landet im Brett der Abteilung, die Idee bekommt ein kleines ⛏️ (✅ wenn erledigt). Von der Aufgabe kommt man mit 🗺️ zurück zur Idee.
+- **Notizen** pro Abteilung: einfache Textseiten für Regeln und Entscheidungen. Formatierung wie in Discord (`# Überschrift`, `- Punkt`, `- [ ] Häkchen`, `**fett**`, Links), mit Vorschau beim Schreiben. Speichern zwei Leute gleichzeitig, wird nichts still überschrieben: Die Seite fragt nach.
+- **Mod-Liste** für das ganze Team: Name, Version, Status (Geplant, Im Test, Drin, Raus), Link zu Modrinth oder CurseForge, GitHub-Repo, Abteilung, wer zuständig ist und eine kurze Notiz. Mit Filter und Suche.
 - **Team-Seite** mit allen Mitgliedern und ihrer Stufe (Holz bis Diamant, nach erledigten Aufgaben).
 - **Admin-Bereich**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute sperren (kommen auch mit neuer Einladung nicht mehr rein) und entsperren.
 
@@ -18,7 +21,8 @@ Anmeldung nur über Discord und nur mit Einladung.
 
 - Ohne Einladung oder Eintrag in `ADMIN_DISCORD_IDS` kommt niemand rein, auch nicht mit Discord-Konto.
 - Einladungslinks gelten einmal und 7 Tage. Wer gesperrt wird, kommt auch mit neuem Link nicht zurück.
-- Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person.
+- Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person, 100 neue Notiz-Seiten und 200 neue Mods pro Tag und Person.
+- Links in Notizen und in der Mod-Liste gehen nur zu `http`/`https`-Adressen und öffnen sich in einem neuen Tab.
 - Cookies nur über HTTPS und nur für genau diese Subdomain (`__Host-`), Content-Security-Policy, HSTS, keine Einbettung in fremde Seiten, keine Suchmaschinen.
 
 ### Wer darf was?
@@ -28,6 +32,8 @@ Anmeldung nur über Discord und nur mit Einladung.
 | Allgemein | alle | alle |
 | andere Abteilung | alle | Mitglieder der Abteilung + Admin (Beitritt auf Anfrage) |
 | persönliche Mindmap | alle | nur Besitzer |
+| Notizen einer Abteilung | alle | wie die Abteilung; löschen nur, wer die Seite angelegt hat, + Admin |
+| Mod-Liste | alle | alle; löschen nur, wer die Mod eingetragen hat, + Admin |
 | Admin-Bereich | Admin | Admin |
 
 Die Regeln stehen an einer Stelle: `src/lib/server/rechte.js`.

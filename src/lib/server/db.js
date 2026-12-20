@@ -181,6 +181,47 @@ const migrations = [
 		WHERE parent_id IS NULL AND text = '🏰 Allgemein'
 		AND map_id IN (SELECT m.id FROM maps m JOIN departments d ON d.id = m.department_id WHERE d.slug = 'allgemein' AND d.emoji = '🏰');
 	UPDATE departments SET emoji = '🌍' WHERE slug = 'allgemein' AND emoji = '🏰';
+	`,
+	// 7: Mod-Liste, Notizen pro Abteilung, Aufgaben aus Mindmap-Ideen
+	`
+	-- AUTOINCREMENT: eine gelöschte Nummer wird nie neu vergeben (sonst könnte ein altes offenes Fenster die falsche Mod überschreiben)
+	CREATE TABLE mods (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+		url TEXT NOT NULL DEFAULT '',
+		repo_url TEXT NOT NULL DEFAULT '',
+		version TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'geplant' CHECK (status IN ('geplant','test','drin','raus')),
+		department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+		owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		notiz TEXT NOT NULL DEFAULT '',
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX mods_dep ON mods(department_id);
+	CREATE INDEX mods_owner ON mods(owner_id);
+	CREATE INDEX mods_creator ON mods(created_by);
+	CREATE INDEX mods_upd ON mods(updated_by);
+	-- Notizen: einfache Textseiten pro Abteilung. version zählt hoch, damit sich zwei Leute nicht still überschreiben.
+	CREATE TABLE pages (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		body TEXT NOT NULL DEFAULT '',
+		version INTEGER NOT NULL DEFAULT 1,
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX pages_dep ON pages(department_id);
+	CREATE INDEX pages_creator ON pages(created_by);
+	CREATE INDEX pages_upd ON pages(updated_by);
+	-- Aufgabe aus einer Mindmap-Idee: höchstens eine Aufgabe pro Idee
+	ALTER TABLE tasks ADD COLUMN node_id INTEGER REFERENCES nodes(id) ON DELETE SET NULL;
+	CREATE UNIQUE INDEX tasks_node ON tasks(node_id) WHERE node_id IS NOT NULL;
 	`
 ];
 

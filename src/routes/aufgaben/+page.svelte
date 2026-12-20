@@ -1,4 +1,5 @@
 <script>
+	import { page } from '$app/state';
 	import Board from '#lib/components/Board.svelte';
 	let { data } = $props();
 	let filter = $state('alle');
@@ -32,6 +33,7 @@
 		</p>
 	{/if}
 	<Board
+		oeffneId={page.url.searchParams.get('aufgabe')}
 		canEdit={filter === 'alle' || editierbar.some((d) => d.slug === filter)}
 		tasks={sichtbar}
 		users={data.users}
@@ -44,17 +46,5 @@
 <style>
 	.oben { justify-content: space-between; align-items: flex-start; }
 	.filter { margin-bottom: 1rem; }
-	/* Umschalter wie die Reiter einer Abteilung: das Gewählte ist hell */
-	.umschalter {
-		display: inline-flex; border: 2px solid var(--schwarz); border-radius: var(--radius);
-		background: var(--grund-2);
-	}
-	.umschalter a {
-		padding: .45em .9em; font-family: var(--schrift-titel); font-weight: 500;
-		color: var(--text-hell-blass); text-decoration: none;
-	}
-	.umschalter a:hover { color: var(--weiss); background: var(--grund-3); }
-	.umschalter a[aria-current] { background: var(--flaeche); color: var(--text); box-shadow: inset 0 2px 0 var(--weiss), inset 0 -3px 0 var(--fase); }
-	.umschalter a[aria-current]::before { content: '✓ '; }
 	.filter select { padding: .45em .6em; }
 </style>

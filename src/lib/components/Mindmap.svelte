@@ -11,11 +11,16 @@
 -->
 <script>
 	import { onMount, tick } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { FORMEN, GROESSEN, SYMBOLE, FARBEN } from '../mindmap.js';
 
-	/** onDaten: wird mit jeder Antwort vom Server aufgerufen (z. B. für die Chronik daneben). */
-	let { mapId, initialNodes, canEdit, onDaten = null } = $props();
+	/**
+	 * onDaten: wird mit jeder Antwort vom Server aufgerufen (z. B. für die Chronik daneben).
+	 * darfAufgaben: darf aus Ideen Aufgaben machen (Mitglied der Abteilung).
+	 * startIdee: diese Idee beim Öffnen auswählen und ins Bild holen (z. B. vom Aufgaben-Brett aus).
+	 */
+	let { mapId, initialNodes, canEdit, onDaten = null, darfAufgaben = false, startIdee = null } = $props();
 
 	const ABLAGE = 'werkbank-mindmap-ablage'; // eigene Zwischenablage im Browser (behält Formen und Farben)
 	const groesse = Object.fromEntries(GROESSEN.map((g) => [g.id, g.faktor]));
@@ -142,6 +147,14 @@
 		// Karte mittig ausrichten
 		const r = flaeche.getBoundingClientRect();
 		view = { x: r.width / 2 - (root?.x ?? 0), y: r.height / 2 - (root?.y ?? 0), scale: 1 };
+		const start = startIdee != null ? byId.get(Number(startIdee)) : null;
+		if (start) {
+			for (let p = byId.get(start.parent_id); p; p = byId.get(p.parent_id)) if (istZu(p)) lokalZu.set(p.id, false);
+			selectedId = start.id;
+			insBild(start, true);
+			// Die Karte samt Werkzeugleiste ins Bild holen (sie steht weiter unten auf der Seite)
+			setTimeout(() => editor.scrollIntoView({ block: 'start' }));
+		}
 		const timer = setInterval(aktualisieren, 4000);
 		// Ändert sich die Größe der Fläche (Vollbild, Fenster, Chronik auf/zu), bleibt der Punkt in der Mitte stehen.
 		let groesseVorher = { w: r.width, h: r.height };
@@ -233,6 +246,32 @@
 		return ergebnis;
 	}
 
+	// ---------- Aufgabe aus einer Idee ----------
+	const zurAufgabe = (n) => `/a/${n.task_slug}/aufgaben?aufgabe=${n.task_id}`;
+
+	/** Aus der ausgewählten Idee eine Aufgabe machen (oder zur vorhandenen springen). */
+	async function aufgabeMachen(n = selected) {
+		if (!n) return;
+		if (n.task_id) return goto(zurAufgabe(n));
+		if (!darfAufgaben) return zeige('Aufgaben anlegen dürfen nur Mitglieder der Abteilung.');
+		busy++;
+		try {
+			const res = await fetch('/api/aufgaben', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ node_id: n.id })
+			});
+			const info = await res.json().catch(() => null);
+			if (!res.ok) return zeige(info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Hat nicht geklappt.'));
+			zeige(info.schonDa ? '⛏️ Dazu gibt es schon eine Aufgabe.' : '⛏️ Aufgabe angelegt. Sie steht unter „Offen“.', 'ok');
+		} catch {
+			zeige('Keine Verbindung zum Server.');
+		} finally {
+			busy--;
+		}
+		await aktualisieren(true);
+	}
+
 	// ---------- Ast-Helfer ----------
 	/** Der Knoten selbst und alles darunter (Eltern immer vor ihren Kindern). */
 	function nachfahren(id) {
@@ -251,7 +290,8 @@
 			parent: n.parent_id,
 			nodes: nachfahren(id).map((i) => {
 				const k = byId.get(i);
-				const eintrag = { key: i, parent: i === id ? null : k.parent_id };
+				// task_id: beim Rückgängig-Machen hängt der Server die Aufgabe wieder an die Idee
+				const eintrag = { key: i, parent: i === id ? null : k.parent_id, task_id: k.task_id ?? null };
 				for (const f of FELDER) eintrag[f] = k[f];
 				return eintrag;
 			})
@@ -823,6 +863,14 @@
 		if (strg && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); wiederholen(); return; }
 		if (strg && k === 'f') { e.preventDefault(); suchfeld?.focus(); suchfeld?.select(); return; }
 		if (strg && k === 'd') { e.preventDefault(); einmal(duplizieren); return; }
+		// Esc schließt ein offenes Menü auch dann, wenn gerade ein Knopf darin den Fokus hat
+		if (e.key === 'Escape' && (offen || hilfeOffen)) {
+			e.preventDefault();
+			offen = null;
+			hilfeOffen = false;
+			flaeche?.focus({ preventScroll: true });
+			return;
+		}
 		// Der Rest nur direkt auf der Karte
 		if (e.target !== flaeche) return;
 		if (e.key === 'Tab') {
@@ -889,6 +937,12 @@
 		<div class="werkzeug reihe" aria-label="Idee bearbeiten">
 			<button class="gold klein" onclick={() => neueIdee()} title="Unteridee an der ausgewählten Idee (Tab)">✨ Neue Idee</button>
 			<button class="holz klein" disabled={!selected} onclick={() => bearbeiten(selected)} title="Text bearbeiten (Doppelklick, Enter oder F2)">✏️ Text</button>
+			<button
+				class="holz klein aufgabe-knopf"
+				disabled={!selected || (!selected.task_id && !darfAufgaben)}
+				onclick={() => einmal(() => aufgabeMachen())}
+				title={selected?.task_id ? 'Zur Aufgabe dieser Idee' : darfAufgaben ? 'Aus dieser Idee eine Aufgabe machen' : 'Aufgaben anlegen dürfen nur Mitglieder der Abteilung'}
+			>⛏️ {selected?.task_id ? 'Zur Aufgabe' : 'Als Aufgabe'}</button>
 			<span class="trenner"></span>
 
 			<span class="aufklapp">
@@ -1061,6 +1115,16 @@
 						>+{nachfahren(n.id).length - 1}</button>
 					{/if}
 					{#if zielId === n.id}<span class="ziel-hinweis">🪢 hier anhängen</span>{/if}
+					{#if n.task_id && editingId !== n.id}
+						<a
+							class={['auftrag', { erledigt: n.task_status === 'fertig' }]}
+							href={zurAufgabe(n)}
+							title={n.task_status === 'fertig' ? 'Aufgabe erledigt' : n.task_status === 'arbeit' ? 'Aufgabe in Arbeit' : 'Aufgabe offen'}
+							aria-label={n.task_status === 'fertig' ? 'Aufgabe erledigt' : n.task_status === 'arbeit' ? 'Aufgabe in Arbeit' : 'Aufgabe offen'}
+							onpointerdown={(e) => e.stopPropagation()}
+							ondblclick={(e) => e.stopPropagation()}
+						>{n.task_status === 'fertig' ? '✅' : '⛏️'}</a>
+					{/if}
 				</div>
 			{/each}
 		</div>
@@ -1088,7 +1152,8 @@
 </div>
 
 <style>
-	.editor { position: relative; }
+	/* Abstand oben beim Hinscrollen: die Kopfleiste klebt oben und würde sonst die Werkzeugleiste verdecken */
+	.editor { position: relative; scroll-margin-top: 6rem; }
 	/* Vollbild: Werkzeugleisten oben, die Karte nimmt den ganzen Rest */
 	.editor.vollbild {
 		position: fixed; inset: 0; z-index: 1000;
@@ -1107,6 +1172,8 @@
 	.suche small { min-width: 2.6em; }
 	.werkzeug button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 	.trenner { width: 2px; align-self: stretch; margin: .2rem .15rem; background: var(--rand-hell); }
+	/* feste Breite, damit die Leiste beim Wechsel „Als Aufgabe“ / „Zur Aufgabe“ nicht springt */
+	.aufgabe-knopf { min-width: 9.2em; justify-content: center; }
 	.rechts { margin-left: auto; gap: .35rem; align-items: center; }
 	.zoom { min-width: 3.2em; text-align: center; color: var(--text-blass); }
 	.suche { display: inline-flex; align-items: center; gap: .3rem; }
@@ -1255,6 +1322,16 @@
 		border-radius: var(--radius); border: 2px solid var(--rand); text-shadow: none;
 		background: var(--gold); color: var(--text); box-shadow: 2px 2px 0 rgba(0, 0, 0, .3);
 	}
+	/* Kleines Abzeichen oben rechts: aus dieser Idee wurde eine Aufgabe */
+	.auftrag {
+		position: absolute; right: -.8em; top: -.8em; z-index: 2;
+		display: grid; place-items: center; width: 1.7em; height: 1.7em;
+		font-size: .72rem; line-height: 1; text-decoration: none;
+		background: var(--weiss); border: 2px solid var(--rand); border-radius: var(--radius);
+		box-shadow: var(--schatten-klein); cursor: pointer;
+	}
+	.auftrag.erledigt { background: var(--gruen-blass); }
+	.auftrag:hover { transform: translateY(-1px); }
 	.knoten textarea {
 		width: 190px; border: none; background: rgba(255,255,255,.7);
 		font: inherit; text-align: center; resize: none; padding: .2em;

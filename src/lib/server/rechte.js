@@ -35,3 +35,10 @@ export function canApproveJoin(user, department) {
 	if (user.role === 'admin') return true;
 	return isMember(user, department.id);
 }
+
+/** Notiz löschen: wer sie angelegt hat und noch mitarbeiten darf, oder der Admin. */
+export function canDeletePage(user, page, department) {
+	if (!user) return false;
+	if (user.role === 'admin') return true;
+	return page.created_by === user.id && canEditDepartment(user, department);
+}

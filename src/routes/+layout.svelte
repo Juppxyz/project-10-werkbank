@@ -25,6 +25,7 @@
 				<a href="/" class={{ 'aktiv': aktiv('/') }} aria-current={aktiv('/') ? 'page' : undefined}>🏠 Übersicht</a>
 				<a href="/a" class={{ 'aktiv': aktiv('/a') }} aria-current={aktiv('/a') ? 'page' : undefined}>🧱 Abteilungen</a>
 				<a href="/aufgaben" class={{ 'aktiv': aktiv('/aufgaben') }} aria-current={aktiv('/aufgaben') ? 'page' : undefined}>⛏️ Aufgaben</a>
+				<a href="/mods" class={{ 'aktiv': aktiv('/mods') }} aria-current={aktiv('/mods') ? 'page' : undefined}>🧩 Mods</a>
 				<a href="/leute" class={{ 'aktiv': aktiv('/leute') }} aria-current={aktiv('/leute') ? 'page' : undefined}>👥 Team</a>
 				{#if data.user.role === 'admin'}
 					<a href="/admin" class={{ 'aktiv': aktiv('/admin') }} aria-current={aktiv('/admin') ? 'page' : undefined}>⚙️ Admin</a>
@@ -82,6 +83,12 @@
 	.ich { display: flex; align-items: center; gap: .6rem; color: var(--text-hell); }
 	.ich form { margin: 0; }
 	main { max-width: 1200px; margin: 0 auto; padding: 1.75rem 1.5rem 3rem; }
+	/* Etwas schmalere Fenster: Menü enger, Name weg, damit alles in eine Zeile passt */
+	@media (min-width: 1001px) and (max-width: 1100px) {
+		.leiste { gap: 1rem; }
+		.ich .name { display: none; }
+		nav a { padding: .45em .6em; }
+	}
 	/* Schmale Fenster: Menü bekommt eine eigene Zeile unter Logo und Avatar */
 	@media (max-width: 1000px) {
 		.leiste { gap: .6rem 1rem; padding: .5rem .8rem; }
@@ -93,5 +100,9 @@
 	@media (max-width: 720px) {
 		header { position: static; }
 		main { padding: 1.25rem .8rem 2rem; }
+	}
+	@media (max-width: 480px) {
+		nav { gap: 0; }
+		nav a { padding: .4em .45em; font-size: .88rem; }
 	}
 </style>

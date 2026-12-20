@@ -20,9 +20,14 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 | `src/hooks.server.js` | Login-Pflicht für alle Seiten, Admin-Schutz, Schreib-Bremse, Sicherheits-Header. Prüft `event.route.id`, nicht die rohe URL. |
 | `src/routes/auth/` | Discord-Login (und Dev-Login, nur mit `DEV_LOGIN=true`) |
 | `src/routes/api/` | JSON-Schnittstellen für Mindmap und Aufgaben |
-| `src/routes/a/[slug]/` | Seite einer Abteilung (Mindmaps, Aufgaben) |
+| `src/routes/a/[slug]/` | Seite einer Abteilung (Mindmaps, Aufgaben, Notizen) |
+| `src/routes/a/[slug]/notizen/` | Notizen einer Abteilung. Beim Speichern zählt `version` hoch, damit niemand still überschrieben wird. |
+| `src/routes/mods/` | Mod-Liste (eine Liste für alle) |
+| `src/lib/mods.js` | Status der Mods und Prüfung von Links (`sichererLink`: nur http/https). Jeder Link, den Nutzer eingeben, geht hier durch. |
+| `src/lib/notiz.js`, `src/lib/components/Notiz.svelte` | Formatierung der Notizen (Überschrift, Punkte, Häkchen, fett, Links). Zerlegt den Text in Teile und zeigt sie als normale Elemente, nie als HTML. Neue Formatierung nur hier ergänzen, und jedes Regex-Muster begrenzen (`{1,300}`), damit lange Zeilen den Server nicht ausbremsen. |
+| `src/lib/server/karten.js` | Ideen einer Karte laden (samt Aufgabe, die aus einer Idee entstanden ist) |
 | `src/routes/admin/` | Admin-Bereich (nur Admin) |
-| `src/lib/components/` | Mindmap, Board (Kanban), Block (Abteilungs-Kachel), Logo, Avatar, Chronik |
+| `src/lib/components/` | Mindmap, Board (Kanban), Notiz, Block (Abteilungs-Kachel), Logo, Avatar, Chronik |
 | `src/lib/mindmap.js` | Listen für die Mindmap (Formen, Größen, Symbole, Farben) plus Prüf-Funktionen für den Server. Neue Form oder neues Symbol nur hier ergänzen. |
 | `src/lib/server/chronik.js`, `src/lib/chronik.js` | Chronik: `eintragen()` auf dem Server, Sätze und Symbole für die Anzeige. Neue Änderungsart = Fall in `chronikSatz` plus Symbol. |
 | `src/app.css` | Design: Farb-Variablen, Panels, Knöpfe, Formularfelder, Marken |
@@ -34,7 +39,7 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
    Remote-Funktionen (`*.remote.js`) müssen `locals.user` und die Rolle selbst prüfen; `route.id` ist dort nicht vertrauenswürdig.
    Externe Weiterleitungen brauchen in SvelteKit 3 `redirect(302, url, { external: ['https://…'] })`.
 2. **Design:** Block-Look wie ein Minecraft-Inventar, aber aufgeräumt: dunkler Stein-Hintergrund, helle Panels mit harter Kante (`border: 2px solid var(--rand)`, kleiner Radius, harte Schatten ohne Unschärfe), Pixel-Schrift (`--schrift-titel`, Pixelify Sans) nur für Überschriften, Knöpfe und Zahlen, sonst Inter (`--schrift`). Kein Mittelalter (kein Pergament, keine Wappen, keine Wörter wie Gilde oder Thronsaal).
-   Vorhandene Klassen nutzen: `.panel` (heller Block), `.seitentitel` (weiße Überschrift auf dunklem Grund), `.reihe`, `.raster`, `.blass`, `.marke`, `.liste.punkte`; Knöpfe: `button` (grün, Hauptaktion), `.holz` (grau, Zweitaktion), `.gefahr` (rot, Löschen), `.leise` (ohne Rahmen), `.klein`. Fehlermeldungen: `<p class="fehler">`. Schatten nur über `var(--schatten)` (Panels) und `var(--schatten-klein)` (Karten, Kacheln), Licht immer von oben links. Farben nur über die Variablen in `app.css` (`--gruen`, `--rot`, `--flaeche`, `--rand`, `--text` …), nie hart in Komponenten. Die alten Namen (`--pergament`, `--siegel`, `.pergament`, `.banner`) gibt es nur noch als Umleitung, nicht mehr verwenden.
+   Vorhandene Klassen nutzen: `.panel` (heller Block), `.seitentitel` (weiße Überschrift auf dunklem Grund), `.reihe`, `.raster`, `.blass`, `.marke`, `.liste.punkte`; Knöpfe: `button` (grün, Hauptaktion), `.holz` (grau, Zweitaktion), `.gefahr` (rot, Löschen), `.leise` (ohne Rahmen), `.klein`. Filter-Knöpfe: `.umschalter`. Fehlermeldungen: `<p class="fehler">`. Hintergrund hinter Dialogen: `var(--abdunkeln)`. Schatten nur über `var(--schatten)` (Panels) und `var(--schatten-klein)` (Karten, Kacheln), Licht immer von oben links. Farben nur über die Variablen in `app.css` (`--gruen`, `--rot`, `--flaeche`, `--rand`, `--text` …), nie hart in Komponenten. Die alten Namen (`--pergament`, `--siegel`, `.pergament`, `.banner`) gibt es nur noch als Umleitung, nicht mehr verwenden.
 3. **Sprache:** Oberfläche und Code-Kommentare auf Deutsch.
 4. **Klein bleiben:** kein Framework-Wechsel, keine großen neuen Abhängigkeiten ohne Rückfrage.
 5. **Testen:** `DEV_LOGIN=true npm run dev`, dann im Browser ausprobieren. `npm run build` muss ohne Fehler durchlaufen.

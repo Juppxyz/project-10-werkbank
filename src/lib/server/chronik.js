@@ -7,7 +7,7 @@ const ZUSAMMENFASSEN_SEK = 120;
 const FELDER = `id, map_id, map_title, user_id, user_name, aktion, node_id, text, alt, anzahl, created_at, updated_at`;
 
 /**
- * @param {{ map: any, user: any, aktion: 'idee_neu'|'umbenannt'|'verschoben'|'farbe'|'aussehen'|'umgehaengt'|'eingefuegt'|'wiederhergestellt'|'geloescht'|'karte_neu'|'karte_geloescht',
+ * @param {{ map: any, user: any, aktion: 'idee_neu'|'umbenannt'|'verschoben'|'farbe'|'aussehen'|'umgehaengt'|'eingefuegt'|'wiederhergestellt'|'geloescht'|'aufgabe'|'karte_neu'|'karte_geloescht',
  *           nodeId?: number|null, text?: string|null, alt?: string|null, anzahl?: number }} e
  */
 export function eintragen({ map, user, aktion, nodeId = null, text = null, alt = null, anzahl = 1 }) {

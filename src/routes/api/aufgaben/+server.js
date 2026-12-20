@@ -3,7 +3,8 @@ import { json, error } from '@sveltejs/kit';
 import { leseJson } from '#lib/server/json.js';
 import { db } from '#lib/server/db.js';
 import { STATUS } from '#lib/server/aufgaben.js';
-import { requireEditDepartment } from '#lib/server/rechte.js';
+import { requireEditDepartment, canEditMap } from '#lib/server/rechte.js';
+import { eintragen } from '#lib/server/chronik.js';
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
@@ -23,18 +24,61 @@ function checkAssignee(id) {
 
 export async function POST({ request, locals }) {
 	const body = await leseJson(request);
+	if (body.node_id != null) return ausIdee(body, locals.user);
 	const d = db.prepare('SELECT * FROM departments WHERE id = ?').get(Number(body.department_id));
 	if (!d) error(400, 'Unbekannte Abteilung');
 	requireEditDepartment(locals.user, d);
 	const title = text(body.title, 200);
 	if (!title) error(400, 'Titel fehlt');
-	const heute = db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE created_by = ? AND created_at > unixepoch() - 86400').get(locals.user.id).c;
-	if (heute >= 300) error(429, 'Heute schon 300 Aufgaben angelegt. Morgen geht es weiter.');
+	tagesgrenze(locals.user);
 	const status = STATUS.includes(body.status) ? body.status : 'offen';
 	const res = db
 		.prepare('INSERT INTO tasks (department_id, title, description, status, assignee_id, created_by) VALUES (?, ?, ?, ?, ?, ?)')
 		.run(d.id, title, text(body.description, 5000), status, checkAssignee(body.assignee_id), locals.user.id);
 	return json({ id: Number(res.lastInsertRowid) });
+}
+
+function tagesgrenze(user) {
+	const heute = db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE created_by = ? AND created_at > unixepoch() - 86400').get(user.id).c;
+	if (heute >= 300) error(429, 'Heute schon 300 Aufgaben angelegt. Morgen geht es weiter.');
+}
+
+/**
+ * Aus einer Mindmap-Idee eine Aufgabe machen. Sie landet in der Abteilung der Karte.
+ * Pro Idee gibt es höchstens eine Aufgabe; gibt es sie schon, kommt diese zurück.
+ */
+function ausIdee(body, user) {
+	const n = db
+		.prepare(
+			`SELECT n.id, n.text, n.map_id, m.title AS map_title, m.department_id, m.owner_id
+			 FROM nodes n JOIN maps m ON m.id = n.map_id WHERE n.id = ?`
+		)
+		.get(Number(body.node_id));
+	if (!n) error(404, 'Diese Idee gibt es nicht (mehr).');
+	const d = dep(n.department_id);
+	requireEditDepartment(user, d);
+	// Persönliche Karten ändert nur, wem sie gehört
+	if (!canEditMap(user, n, d)) error(403, 'Diese Karte darfst du nicht bearbeiten.');
+	const vorhanden = () => db.prepare('SELECT id FROM tasks WHERE node_id = ?').get(n.id);
+	const alt = vorhanden();
+	if (alt) return json({ id: alt.id, slug: d.slug, schonDa: true });
+	tagesgrenze(user);
+	const title = text(body.title, 200) || text(n.text, 200) || 'Neue Aufgabe';
+	try {
+		const id = db.transaction(() => {
+			const res = db
+				.prepare('INSERT INTO tasks (department_id, title, status, assignee_id, created_by, node_id) VALUES (?, ?, ?, ?, ?, ?)')
+				.run(d.id, title, 'offen', checkAssignee(body.assignee_id), user.id, n.id);
+			eintragen({ map: { id: n.map_id, department_id: d.id, title: n.map_title }, user, aktion: 'aufgabe', nodeId: n.id, text: n.text });
+			return Number(res.lastInsertRowid);
+		})();
+		return json({ id, slug: d.slug });
+	} catch (e) {
+		// Zwei Klicks gleichzeitig: die andere Anfrage war schneller
+		const doch = String(e?.code).startsWith('SQLITE_CONSTRAINT') && vorhanden();
+		if (doch) return json({ id: doch.id, slug: d.slug, schonDa: true });
+		throw e;
+	}
 }
 
 export async function PATCH({ request, locals }) {

@@ -1,6 +1,7 @@
 <script>
 	import Mindmap from '#lib/components/Mindmap.svelte';
 	import Chronik from '#lib/components/Chronik.svelte';
+	import { page } from '$app/state';
 	let { data } = $props();
 
 	// Chronik startet mit den Daten vom Server und wird bei jeder Mindmap-Antwort aufgefrischt
@@ -29,6 +30,8 @@
 					mapId={data.map.id}
 					initialNodes={data.nodes}
 					canEdit={data.canEditMap}
+					darfAufgaben={data.darfAufgaben}
+					startIdee={page.url.searchParams.get('idee')}
 					onDaten={(d) => { if (d.chronik) chronik = d.chronik; }}
 				/>
 			{/key}

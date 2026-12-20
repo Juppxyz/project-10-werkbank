@@ -7,6 +7,7 @@
 	const basis = $derived(`/a/${d.slug}`);
 	const aufKarten = $derived(page.url.pathname === basis || page.url.pathname.includes('/karte/'));
 	const aufAufgaben = $derived(page.url.pathname.endsWith('/aufgaben'));
+	const aufNotizen = $derived(page.url.pathname.startsWith(basis + '/notizen'));
 </script>
 
 <svelte:head><title>{d.name} · Werkbank</title></svelte:head>
@@ -28,6 +29,7 @@
 <nav class="reiter" aria-label="Bereiche der Abteilung">
 	<a href={basis} class={{ 'aktiv': aufKarten }} aria-current={aufKarten ? 'page' : undefined}>🗺️ Mindmaps</a>
 	<a href="{basis}/aufgaben" class={{ 'aktiv': aufAufgaben }} aria-current={aufAufgaben ? 'page' : undefined}>⛏️ Aufgaben</a>
+	<a href="{basis}/notizen" class={{ 'aktiv': aufNotizen }} aria-current={aufNotizen ? 'page' : undefined}>📝 Notizen</a>
 </nav>
 
 <div class="inhalt">
@@ -53,5 +55,9 @@
 	}
 	.reiter a:hover { color: var(--weiss); background: var(--grund-3); }
 	.reiter a.aktiv { background: var(--flaeche); color: var(--text); border-color: var(--rand); box-shadow: inset 0 2px 0 var(--weiss); }
+	@media (max-width: 480px) {
+		.reiter { padding-left: .3rem; gap: .2rem; }
+		.reiter a { padding: .5em .6em .45em; font-size: .9rem; }
+	}
 	.inhalt { position: relative; }
 </style>

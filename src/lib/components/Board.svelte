@@ -1,5 +1,6 @@
 <!-- Kanban-Board: Offen / In Arbeit / Fertig. Karten per Ziehen verschieben, Klick zum Bearbeiten. -->
 <script>
+	import { onMount, tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Avatar from './Avatar.svelte';
 
@@ -8,8 +9,9 @@
 	 * fixedDepartment: Board einer einzelnen Abteilung.
 	 * standardDepartment: wohin neue Aufgaben auf dem Gesamt-Brett kommen.
 	 * assignToMe: neue Aufgaben gleich dieser Person zuweisen (Ansicht „Nur meine").
+	 * oeffneId: diese Aufgabe gleich im Dialog öffnen (z. B. vom Abzeichen in der Mindmap aus).
 	 */
-	let { tasks, users, departments, fixedDepartment = null, standardDepartment = null, assignToMe = null, canEdit = true } = $props();
+	let { tasks, users, departments, fixedDepartment = null, standardDepartment = null, assignToMe = null, canEdit = true, oeffneId = null } = $props();
 
 	const SPALTEN = [
 		{ id: 'offen', name: 'Offen', icon: '📋' },
@@ -79,8 +81,20 @@
 		await api('POST', { department_id: depId, title: titel, status, assignee_id: assignToMe });
 	}
 
-	function oeffnen(t) {
+	/** Link zurück zur Idee in der Mindmap, aus der die Aufgabe entstanden ist */
+	const zurIdee = (t) => `/a/${t.map_slug}/karte/${t.map_id}?idee=${t.node_id}`;
+
+	let hinweis = $state('');
+	onMount(() => {
+		if (oeffneId == null) return;
+		const t = lokal.find((x) => x.id === Number(oeffneId));
+		if (t) oeffnen(t);
+		else hinweis = 'Diese Aufgabe gibt es nicht mehr oder sie ist schon länger erledigt und steht nicht mehr auf dem Brett.';
+	});
+
+	async function oeffnen(t) {
 		offen = { ...t, assignee_id: t.assignee_id ?? '' };
+		await tick(); // erst die Felder zeichnen, dann öffnen (sonst greift autofocus nicht)
 		dialog.showModal();
 	}
 
@@ -103,6 +117,7 @@
 </script>
 
 {#if fehler}<p class="fehler">⚠️ {fehler}</p>{/if}
+{#if hinweis}<p class="hinweis blass">ℹ️ {hinweis}</p>{/if}
 
 <div class="board">
 	{#each SPALTEN as s (s.id)}
@@ -134,6 +149,7 @@
 							<span class="marke" style="background:{t.dep_color}">{t.dep_emoji} {t.dep_name}</span>
 						{/if}
 						{#if t.description}<span title="Hat Beschreibung">📝</span>{/if}
+						{#if t.map_id}<a class="idee" href={zurIdee(t)} title="Aus der Mindmap „{t.map_title}“" aria-label="Zur Idee in der Mindmap „{t.map_title}“">🗺️</a>{/if}
 						<span class="wer">
 							{#if t.assignee_id}
 								<Avatar user={{ name: t.assignee_name, avatar_url: t.assignee_avatar, color: t.assignee_color }} size={24} />
@@ -177,6 +193,9 @@
 		{const editierbar = $derived(darf(offen))}
 		<form method="dialog" onsubmit={(e) => { e.preventDefault(); speichern(); }}>
 			<input class="gross" bind:value={offen.title} maxlength="200" required disabled={!editierbar} />
+			{#if offen.map_id}
+				<p class="herkunft">🗺️ Aus der Mindmap <a href={zurIdee(offen)}>„{offen.map_title}“</a></p>
+			{/if}
 			<label>Beschreibung
 				<textarea bind:value={offen.description} rows="5" maxlength="5000" disabled={!editierbar}></textarea>
 			</label>
@@ -255,6 +274,8 @@
 	.titelknopf:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
 	.unten { display: flex; align-items: center; gap: .4rem; margin-top: .4rem; font-size: .85rem; }
 	.wer { margin-left: auto; }
+	.idee { text-decoration: none; }
+	.herkunft { margin: .4rem 0 0; font-size: .9rem; color: var(--text-blass); }
 	.marke { font-size: .72rem; }
 	.klein { font-size: .8rem; }
 	.plus { width: 100%; justify-content: center; border: 2px dashed var(--rand-hell); }
@@ -262,7 +283,8 @@
 	.neu { width: 100%; }
 	/* fest im Bild, damit die Seite beim Öffnen nicht nach oben springt (.panel setzt sonst position: relative) */
 	dialog { position: fixed; width: min(560px, 92vw); }
-	dialog::backdrop { background: rgba(10, 10, 12, .65); backdrop-filter: blur(2px); }
+	dialog::backdrop { background: var(--abdunkeln); backdrop-filter: blur(2px); }
+	.hinweis { margin: 0 0 .8rem; }
 	dialog label { display: block; margin-top: .7rem; font-weight: 600; }
 	dialog textarea, dialog select { width: 100%; font-weight: normal; margin-top: .2rem; }
 	.gross { width: 100%; font-family: var(--schrift-titel); font-weight: 500; font-size: 1.3rem; }

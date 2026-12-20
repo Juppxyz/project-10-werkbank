@@ -1,7 +1,8 @@
 import { getDepartment } from '#lib/server/rechte.js';
 import { listTasks, listUsers } from '#lib/server/aufgaben.js';
 
-export function load({ params }) {
+export function load({ params, url }) {
 	const department = getDepartment(params.slug);
-	return { tasks: listTasks({ departmentId: department.id }), users: listUsers() };
+	const extraId = Number(url.searchParams.get('aufgabe')) || null;
+	return { tasks: listTasks({ departmentId: department.id, extraId }), users: listUsers() };
 }

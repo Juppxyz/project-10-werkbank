@@ -1,10 +1,12 @@
 <script>
+	import { page } from '$app/state';
 	import Board from '#lib/components/Board.svelte';
 	let { data } = $props();
 </script>
 
 <div class="panel tafel">
 	<Board
+		oeffneId={page.url.searchParams.get('aufgabe')}
 		tasks={data.tasks}
 		users={data.users}
 		departments={data.canEdit ? [data.department] : []}
