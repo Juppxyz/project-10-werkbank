@@ -27,14 +27,14 @@ Die Regeln stehen an einer Stelle: `src/lib/server/rechte.js`.
 
 ## Auf dem Hetzner-Server einrichten
 
-Voraussetzung: Docker und Docker Compose sind installiert, und eine Subdomain (z. B. `werkbank.jupp.xyz`) zeigt per DNS-A-Record auf den Server.
+Voraussetzung: Docker und Docker Compose sind installiert, und eine Subdomain (`project-10.jupp.xyz`) zeigt per DNS-A-Record auf den Server.
 
 ### 1. Discord-App anlegen (5 Minuten)
 
 1. <https://discord.com/developers/applications> öffnen, **New Application**, Name z. B. „Werkbank“.
 2. Links **OAuth2** öffnen.
 3. **Client ID** kopieren, **Reset Secret** klicken und das **Client Secret** kopieren.
-4. Unter **Redirects** eintragen: `https://werkbank.jupp.xyz/auth/discord/callback` (deine echte Subdomain) und speichern.
+4. Unter **Redirects** eintragen: `https://project-10.jupp.xyz/auth/discord/callback` und speichern.
 
 ### 2. Eigene Discord-ID herausfinden
 
@@ -51,7 +51,7 @@ nano Caddyfile       # Subdomain eintragen
 docker compose up -d --build
 ```
 
-Fertig. Unter `https://werkbank.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Thronsaal** Einladungen erstellen und per Discord verschicken.
+Fertig. Unter `https://project-10.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Thronsaal** Einladungen erstellen und per Discord verschicken.
 
 > Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen.
 
