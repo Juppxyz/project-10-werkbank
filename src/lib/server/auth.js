@@ -42,11 +42,14 @@ export function cleanupSessions() {
 }
 
 /** Optionen für alle Cookies der Werkbank: nur für den Server lesbar, nur über https (auf dem Server). */
+// secure nur ausdrücklich setzen, wenn ORIGIN https ist. Sonst entscheidet SvelteKit selbst
+// (Secure überall außer bei http://localhost) – nie ausdrücklich secure: false übergeben.
+const SICHER = HTTPS ? { secure: true } : {};
 export function cookieOptions(expires) {
-	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), secure: HTTPS, expires };
+	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), ...SICHER, expires };
 }
 export function shortCookieOptions(maxAge) {
-	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), secure: HTTPS, maxAge };
+	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), ...SICHER, maxAge };
 }
 
 // Admins aus der Umgebung (Discord-IDs, kommagetrennt). Wer hier steht, darf sich ohne Einladung anmelden.
@@ -101,11 +104,19 @@ function aufraeumen(now = Date.now(), notfall = false) {
 }
 setInterval(aufraeumen, 5 * 60_000).unref();
 
-/** IP-Adresse des Besuchers (hinter Caddy aus X-Forwarded-For). Fehlt sie, zählt es als „unbekannt". */
-export function besucherIp(getClientAddress) {
+/**
+ * IP-Adresse des Besuchers (hinter Caddy aus X-Forwarded-For).
+ * Fehlt der Header (z. B. anderer Proxy ohne X-Forwarded-For), nehmen wir die direkte Verbindung.
+ */
+let xffWarnung = false;
+export function besucherIp(event) {
 	try {
-		return getClientAddress();
+		return event.getClientAddress();
 	} catch {
-		return 'unbekannt';
+		if (!xffWarnung) {
+			xffWarnung = true;
+			console.warn('⚠️  X-Forwarded-For fehlt. Der Proxy vor der Werkbank sollte die echte Besucher-IP mitschicken (siehe README).');
+		}
+		return event.platform?.req?.socket?.remoteAddress ?? 'unbekannt';
 	}
 }

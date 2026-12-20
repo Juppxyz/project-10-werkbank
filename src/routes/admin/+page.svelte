@@ -110,6 +110,19 @@
 						<input type="color" name="color" value={d.color} />
 					</div>
 					<input name="description" value={d.description} maxlength="200" />
+					{#if !d.is_general}
+						<div class="mitglieder">
+							{#each data.mitglieder.filter((m) => m.department_id === d.id) as m (m.id)}
+								<span class="mitglied">
+									<Avatar user={m} size={20} /> {m.name}
+									<button class="leise" formaction="?/mitgliedEntfernen" name="user_id" value={m.id} title="Aus der Abteilung nehmen"
+										onclick={(e) => { if (!confirm(`${m.name} aus „${d.name}" nehmen?`)) e.preventDefault(); }}>✖</button>
+								</span>
+							{:else}
+								<span class="blass">Noch keine Mitglieder.</span>
+							{/each}
+						</div>
+					{/if}
 					<div class="reihe">
 						<button class="holz klein">Speichern</button>
 						{#if !d.is_general}
@@ -148,6 +161,8 @@
 	.felder input:not([type=color]) { width: 100%; }
 	.felder .reihe { flex-wrap: nowrap; gap: .4rem; }
 	.emoji { width: 3.2em !important; text-align: center; }
+	.mitglieder { display: flex; flex-wrap: wrap; gap: .3rem; font-size: .85rem; }
+	.mitglied { display: inline-flex; align-items: center; gap: .25rem; background: rgba(255,255,255,.5); border: 1px solid var(--pergament-rand); border-radius: 999px; padding: .05rem .2rem .05rem .3rem; }
 	input[type=color] { width: 42px; height: 36px; padding: 2px; }
 	.fehler { color: var(--siegel); padding: .6rem 1rem; }
 </style>

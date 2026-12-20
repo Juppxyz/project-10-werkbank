@@ -7,8 +7,9 @@ import {
 /** Fehler, der die Anmeldung abbricht und zur Login-Seite mit Hinweis führt. */
 class LoginFehler extends Error {}
 
-export async function GET({ url, cookies, getClientAddress }) {
-	if (rateLimited('callback:' + besucherIp(getClientAddress), 30)) error(429, 'Zu viele Versuche. Kurz warten.');
+export async function GET(event) {
+	const { url, cookies } = event;
+	if (rateLimited('callback:' + besucherIp(event), 30)) error(429, 'Zu viele Versuche. Kurz warten.');
 
 	const state = url.searchParams.get('state');
 	const code = url.searchParams.get('code');

@@ -5,7 +5,13 @@ import { getSessionUser, SESSION_COOKIE, cleanupSessions, rateLimited } from '#l
 // nicht mit der rohen Adresse: so helfen Tricks wie /%61dmin nicht weiter.
 const PUBLIC_ROUTES = new Set(['/login', '/auth/discord', '/auth/discord/callback', '/auth/dev', '/einladung/[code]', '/logout']);
 
-setInterval(cleanupSessions, 60 * 60 * 1000).unref();
+setInterval(() => {
+	try {
+		cleanupSessions();
+	} catch (e) {
+		console.error('Aufräumen fehlgeschlagen:', e?.message);
+	}
+}, 60 * 60 * 1000).unref();
 
 if (process.env.DEV_LOGIN === 'true') {
 	console.warn('⚠️  DEV_LOGIN ist an: Anmeldung ohne Discord ist möglich (nur über localhost). Auf dem Server ausschalten!');
@@ -20,6 +26,10 @@ export async function handle({ event, resolve }) {
 	const user = event.locals.user;
 	const route = event.route.id ?? '';
 	const isApi = route.startsWith('/api/');
+
+	// Remote-Funktionen (SvelteKit „*.remote.js"): hier kommt route.id vom Browser, also nie darauf verlassen.
+	// Immer Anmeldung verlangen; Admin-Rechte muss jede Remote-Funktion selbst prüfen.
+	if (event.isRemoteRequest && !user) return new Response('Nicht angemeldet', { status: 401 });
 
 	if (!user && !PUBLIC_ROUTES.has(route)) {
 		if (isApi) return new Response('Nicht angemeldet', { status: 401 });

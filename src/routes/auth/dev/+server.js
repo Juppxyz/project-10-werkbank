@@ -5,8 +5,9 @@ import { db } from '#lib/server/db.js';
 import { createSession, cookieOptions, SESSION_COOKIE } from '#lib/server/auth.js';
 import { devLoginErlaubt } from '#lib/server/dev.js';
 
-export async function POST({ request, cookies, url }) {
-	if (!devLoginErlaubt(url)) error(404);
+export async function POST(event) {
+	const { request, cookies } = event;
+	if (!devLoginErlaubt(event)) error(404);
 	const name = String((await request.formData()).get('name') || '').trim().slice(0, 40);
 	if (!name) redirect(303, '/login');
 

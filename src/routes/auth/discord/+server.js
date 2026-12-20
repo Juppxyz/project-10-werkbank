@@ -1,8 +1,9 @@
 import { redirect, error } from '@sveltejs/kit';
 import { randomToken, rateLimited, STATE_COOKIE, shortCookieOptions, besucherIp } from '#lib/server/auth.js';
 
-export function GET({ url, cookies, getClientAddress }) {
-	if (rateLimited('login:' + besucherIp(getClientAddress), 20)) error(429, 'Zu viele Versuche. Kurz warten.');
+export function GET(event) {
+	const { url, cookies } = event;
+	if (rateLimited('login:' + besucherIp(event), 20)) error(429, 'Zu viele Versuche. Kurz warten.');
 	const clientId = process.env.DISCORD_CLIENT_ID;
 	if (!clientId) error(500, 'DISCORD_CLIENT_ID fehlt in der Konfiguration.');
 

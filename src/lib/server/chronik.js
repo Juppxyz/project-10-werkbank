@@ -37,6 +37,14 @@ export function eintragen({ map, user, aktion, nodeId = null, text = null, alt =
 		`INSERT INTO chronik (department_id, map_id, map_title, user_id, user_name, aktion, node_id, text, alt, anzahl)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	).run(map.department_id, map.id, map.title, user.id, user.name, aktion, nodeId, text, alt, anzahl);
+	// Chronik nicht endlos wachsen lassen: pro Abteilung die neuesten 5000 Einträge behalten
+	if (Math.random() < 0.05) {
+		db.prepare(
+			`DELETE FROM chronik WHERE department_id = @dep AND id < (
+				SELECT id FROM chronik WHERE department_id = @dep ORDER BY id DESC LIMIT 1 OFFSET 4999
+			)`
+		).run({ dep: map.department_id });
+	}
 }
 
 /** Die letzten Einträge einer Karte. */

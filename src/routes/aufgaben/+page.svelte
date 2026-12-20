@@ -30,6 +30,7 @@
 		</p>
 	{/if}
 	<Board
+		canEdit={filter === 'alle' || editierbar.some((d) => d.slug === filter)}
 		tasks={sichtbar}
 		users={data.users}
 		departments={editierbar}

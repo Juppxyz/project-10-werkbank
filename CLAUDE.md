@@ -29,6 +29,7 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 
 1. **Sicherheit:** Jede Aktion, die Daten ändert, prüft im Server-Code die Rechte (`rechte.js`). Nie nur im Browser prüfen. Auch jede `load`-Funktion einer geschützten Seite prüft selbst (wie `istAdmin` im Thronsaal). Texte von Nutzern nie mit `{@html}` ausgeben. JSON in API-Routen mit `leseJson()` lesen.
    Knoten nie per Kaskade löschen lassen: vorher `detachNodes()` aus `db.js` aufrufen (sonst „triggers nested too deep" bei tiefen Ästen).
+   Remote-Funktionen (`*.remote.js`) müssen `locals.user` und die Rolle selbst prüfen; `route.id` ist dort nicht vertrauenswürdig.
    Externe Weiterleitungen brauchen in SvelteKit 3 `redirect(302, url, { external: ['https://…'] })`.
 2. **Design:** verspielt, Fantasy (Pergament, Wappen, Wachssiegel, Holz). Vorhandene Klassen nutzen: `.pergament`, `.banner`, `.reihe`, `.raster`, `.blass`; Knöpfe: `button` (Siegel-rot), `.gold`, `.holz`, `.klein`, `.leise`. Farben als CSS-Variablen in `app.css`.
 3. **Sprache:** Oberfläche und Code-Kommentare auf Deutsch.

@@ -6,7 +6,8 @@
 	const d = $derived(data.department);
 	const gemeinsam = $derived(data.maps.filter((m) => !m.owner_id));
 	const persoenlich = $derived(data.maps.filter((m) => m.owner_id));
-	const darfLoeschen = (m) => data.user.role === 'admin' || m.owner_id === data.user.id || (!m.owner_id && m.created_by === data.user.id);
+	const darfLoeschen = (m) =>
+		data.user.role === 'admin' || m.owner_id === data.user.id || (!m.owner_id && m.created_by === data.user.id && data.canEdit);
 </script>
 
 <div class="pergament tafel">

@@ -23,6 +23,13 @@ export function load({ url, locals }) {
 			.all(),
 		users: db.prepare('SELECT id, name, avatar_url, color, role, discord_id FROM users ORDER BY name COLLATE NOCASE').all(),
 		banned: db.prepare('SELECT discord_id, name, banned_at FROM banned ORDER BY banned_at DESC').all(),
+		mitglieder: db
+			.prepare(
+				`SELECT m.department_id, u.id, u.name, u.avatar_url, u.color FROM memberships m
+				 JOIN users u ON u.id = m.user_id JOIN departments d ON d.id = m.department_id
+				 WHERE d.is_general = 0 ORDER BY u.name COLLATE NOCASE`
+			)
+			.all(),
 		bootstrap: bootstrapAdmins(),
 		now: Math.floor(Date.now() / 1000)
 	};
@@ -79,6 +86,13 @@ export const actions = {
 			db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
 			db.prepare('DELETE FROM users WHERE id = ?').run(id);
 		})();
+	},
+	mitgliedEntfernen: async ({ request, locals }) => {
+		istAdmin(locals);
+		const f = await request.formData();
+		db.prepare(
+			'DELETE FROM memberships WHERE user_id = ? AND department_id = ? AND department_id IN (SELECT id FROM departments WHERE is_general = 0)'
+		).run(Number(f.get('user_id')), Number(f.get('id')));
 	},
 	entbannen: async ({ request, locals }) => {
 		istAdmin(locals);

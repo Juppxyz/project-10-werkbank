@@ -61,7 +61,7 @@ docker compose up -d --build
 
 Fertig. Unter `https://project-10.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Thronsaal** Einladungen erstellen und per Discord verschicken.
 
-> Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen.
+> Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen. Wichtig: Der Proxy muss die echte Besucher-IP mitschicken, bei nginx mit `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (sonst teilen sich alle Besucher eine Login-Bremse).
 
 ### Updates einspielen
 

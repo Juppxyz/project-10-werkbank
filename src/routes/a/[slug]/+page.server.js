@@ -44,8 +44,12 @@ export const actions = {
 		const id = Number((await request.formData()).get('id'));
 		const map = db.prepare('SELECT * FROM maps WHERE id = ? AND department_id = ?').get(id, department.id);
 		if (!map) return fail(404);
-		const darf = locals.user.role === 'admin' || map.owner_id === locals.user.id || (!map.owner_id && map.created_by === locals.user.id);
-		if (!darf) return fail(403, { fehler: 'Nur wer die Karte angelegt hat (oder der Admin), darf sie löschen.' });
+		// Persönliche Karte: Besitzer. Gemeinsame Karte: wer sie angelegt hat UND noch Mitglied ist. Admin: immer.
+		const darf =
+			locals.user.role === 'admin' ||
+			map.owner_id === locals.user.id ||
+			(!map.owner_id && map.created_by === locals.user.id && canEditDepartment(locals.user, department));
+		if (!darf) return fail(403, { fehler: 'Nur wer die Karte angelegt hat und noch Mitglied ist (oder der Admin), darf sie löschen.' });
 		db.transaction(() => {
 			eintragen({ map, user: locals.user, aktion: 'karte_geloescht' });
 			detachNodes('map_id = ?', id);
