@@ -14,7 +14,10 @@ export function listTasks({ departmentId = null, assigneeId = null, includeDone 
 			 WHERE (@dep IS NULL OR t.department_id = @dep)
 			   AND (@ass IS NULL OR t.assignee_id = @ass)
 			   AND (@done = 1 OR t.status != 'fertig')
-			 ORDER BY t.updated_at DESC`
+			   -- Erledigtes verschwindet nach 60 Tagen vom Brett (bleibt aber in der Datenbank)
+			   AND (t.status != 'fertig' OR t.updated_at > unixepoch() - 60 * 86400)
+			 ORDER BY t.updated_at DESC
+			 LIMIT 1000`
 		)
 		.all({ dep: departmentId, ass: assigneeId, done: includeDone ? 1 : 0 });
 }

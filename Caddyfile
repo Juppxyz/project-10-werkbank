@@ -1,5 +1,6 @@
 # Subdomain hier eintragen (DNS A-Record muss auf den Hetzner-Server zeigen)
 project-10.jupp.xyz {
 	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy werkbank:3000
 }

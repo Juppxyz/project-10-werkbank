@@ -3,8 +3,13 @@
 	import { invalidateAll } from '$app/navigation';
 	import Avatar from './Avatar.svelte';
 
-	/** departments: Abteilungen, in denen man Aufgaben anlegen darf. fixedDepartment: Board einer einzelnen Abteilung. */
-	let { tasks, users, departments, fixedDepartment = null, canEdit = true } = $props();
+	/**
+	 * departments: Abteilungen, in denen man Aufgaben anlegen darf.
+	 * fixedDepartment: Board einer einzelnen Abteilung.
+	 * standardDepartment: wohin neue Aufgaben auf dem Gesamt-Brett kommen.
+	 * assignToMe: neue Aufgaben gleich dieser Person zuweisen (Ansicht „Nur meine").
+	 */
+	let { tasks, users, departments, fixedDepartment = null, standardDepartment = null, assignToMe = null, canEdit = true } = $props();
 
 	const SPALTEN = [
 		{ id: 'offen', name: 'Offen', icon: '📜' },
@@ -12,7 +17,9 @@
 		{ id: 'fertig', name: 'Fertig', icon: '🏆' }
 	];
 
-	let lokal = $state([]);
+	// Lokale Kopie, damit verschobene Karten sofort umspringen. Wird bei neuen Daten vom Server ersetzt.
+	// svelte-ignore state_referenced_locally
+	let lokal = $state(tasks.map((t) => ({ ...t })));
 	$effect(() => { lokal = tasks.map((t) => ({ ...t })); });
 
 	let gezogen = $state(null);
@@ -33,7 +40,8 @@
 			body: JSON.stringify(body)
 		});
 		if (!res.ok) {
-			fehler = (await res.text()) || 'Hat nicht geklappt';
+			const info = await res.json().catch(() => null);
+			fehler = info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Hat nicht geklappt');
 			setTimeout(() => (fehler = ''), 4000);
 		}
 		await invalidateAll();
@@ -66,9 +74,9 @@
 	async function anlegen(status) {
 		const titel = neuTitel.trim();
 		if (!titel) { neuIn = null; return; }
-		const depId = fixedDepartment ?? departments[0]?.id;
+		const depId = fixedDepartment ?? standardDepartment ?? departments[0]?.id;
 		neuTitel = '';
-		await api('POST', { department_id: depId, title: titel, status });
+		await api('POST', { department_id: depId, title: titel, status, assignee_id: assignToMe });
 	}
 
 	function oeffnen(t) {
@@ -113,7 +121,11 @@
 				 class={['aufgabe', { 'fertig': t.status === 'fertig' }]}
 					role="listitem"
 					draggable={darf(t)}
-					ondragstart={() => (gezogen = t.id)}
+					ondragstart={(e) => {
+						gezogen = t.id;
+						e.dataTransfer?.setData('text/plain', String(t.id));
+						if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+					}}
 					ondragend={() => (gezogen = null)}
 				>
 					<button class="titelknopf" onclick={() => oeffnen(t)}>{t.title}</button>
@@ -142,8 +154,11 @@
 						placeholder="Was ist zu tun?"
 						maxlength="200"
 						autofocus
-						onkeydown={(e) => { if (e.key === 'Enter') anlegen(s.id); if (e.key === 'Escape') neuIn = null; }}
-						onblur={() => anlegen(s.id)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter') anlegen(s.id);
+							if (e.key === 'Escape') { neuTitel = ''; neuIn = null; }
+						}}
+						onblur={() => { if (neuIn === s.id) anlegen(s.id); }}
 					/>
 				{:else}
 					<button class="leise plus" onclick={() => { neuIn = s.id; neuTitel = ''; }}>＋ Aufgabe</button>

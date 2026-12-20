@@ -89,6 +89,32 @@ const migrations = [
 		('technik', 'Technik', '⚙️', '#6fd3c4', 'Maschinen, Zahnräder, Energie.', 0, 30);
 	INSERT INTO maps (department_id, title) SELECT id, 'Ideen-Sammlung' FROM departments;
 	INSERT INTO nodes (map_id, text, color) SELECT m.id, d.emoji || ' ' || d.name, d.color FROM maps m JOIN departments d ON d.id = m.department_id;
+	`,
+	// 2: Sperrliste, Beitrittsanfragen, Indizes (schnelleres Löschen und Suchen)
+	`
+	CREATE TABLE banned (
+		discord_id TEXT PRIMARY KEY,
+		name TEXT,
+		banned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		banned_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE TABLE join_requests (
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		PRIMARY KEY (user_id, department_id)
+	);
+	CREATE INDEX nodes_parent ON nodes(parent_id);
+	CREATE INDEX nodes_map ON nodes(map_id);
+	CREATE INDEX nodes_upd ON nodes(updated_by);
+	CREATE INDEX tasks_dep ON tasks(department_id);
+	CREATE INDEX tasks_ass ON tasks(assignee_id);
+	CREATE INDEX tasks_creator ON tasks(created_by);
+	CREATE INDEX maps_dep ON maps(department_id);
+	CREATE INDEX maps_owner ON maps(owner_id);
+	CREATE INDEX memb_dep ON memberships(department_id);
+	CREATE INDEX sessions_user ON sessions(user_id);
+	CREATE INDEX joinreq_dep ON join_requests(department_id);
 	`
 ];
 
@@ -99,4 +125,14 @@ for (let i = current; i < migrations.length; i++) {
 		db.exec(migrations[i]);
 		db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('version', ?)").run(String(i + 1));
 	})();
+}
+
+/**
+ * Knoten löschen, ohne dass SQLite eine lange Kette von Kaskaden abarbeiten muss
+ * (bei sehr tiefen Ästen würde sonst „triggers nested too deep" kommen).
+ * Vorher alle betroffenen Knoten vom Elternknoten lösen, dann direkt löschen.
+ * Muss innerhalb einer Transaktion aufgerufen werden.
+ */
+export function detachNodes(whereSql, ...params) {
+	db.prepare(`UPDATE nodes SET parent_id = NULL WHERE ${whereSql}`).run(...params);
 }

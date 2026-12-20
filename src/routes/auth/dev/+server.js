@@ -1,10 +1,12 @@
-// NUR für die Entwicklung: Anmeldung ohne Discord. Ist nur aktiv, wenn DEV_LOGIN=true gesetzt ist.
+// NUR für die Entwicklung: Anmeldung ohne Discord.
+// Doppelt gesichert: DEV_LOGIN=true muss gesetzt sein UND die Seite muss über localhost aufgerufen werden.
 import { redirect, error } from '@sveltejs/kit';
 import { db } from '#lib/server/db.js';
 import { createSession, cookieOptions, SESSION_COOKIE } from '#lib/server/auth.js';
+import { devLoginErlaubt } from '#lib/server/dev.js';
 
 export async function POST({ request, cookies, url }) {
-	if (process.env.DEV_LOGIN !== 'true') error(404);
+	if (!devLoginErlaubt(url)) error(404);
 	const name = String((await request.formData()).get('name') || '').trim().slice(0, 40);
 	if (!name) redirect(303, '/login');
 
@@ -19,6 +21,6 @@ export async function POST({ request, cookies, url }) {
 		user = { id };
 	}
 	const session = createSession(user.id);
-	cookies.set(SESSION_COOKIE, session.token, cookieOptions(url.protocol === 'https:', session.expires));
+	cookies.set(SESSION_COOKIE, session.token, cookieOptions(session.expires));
 	redirect(303, '/');
 }

@@ -23,6 +23,7 @@
 	let fehler = $state('');
 	let flaeche;
 	let busy = 0; // laufende Speichervorgänge: währenddessen nicht vom Server überschreiben
+	let stand = 0; // zählt eigene Änderungen; veraltete Antworten vom Server werden verworfen
 
 	const byId = $derived(new Map(nodes.map((n) => [n.id, n])));
 	const root = $derived(nodes.find((n) => n.parent_id == null));
@@ -36,31 +37,51 @@
 		return () => clearInterval(timer);
 	});
 
-	async function aktualisieren() {
-		if (drag || editingId != null || busy > 0 || document.hidden) return;
-		const res = await fetch(`/api/karten/${mapId}`);
-		if (res.ok && !drag && editingId == null && busy === 0) nodes = (await res.json()).nodes;
+	async function aktualisieren(erzwingen = false) {
+		if (!erzwingen && (drag || editingId != null || busy > 0 || document.hidden)) return;
+		const vorher = stand;
+		try {
+			const res = await fetch(`/api/karten/${mapId}`);
+			const data = res.ok ? await res.json() : null;
+			// nur übernehmen, wenn sich lokal in der Zwischenzeit nichts geändert hat
+			if (data && stand === vorher && !drag && editingId == null && busy === 0) {
+				nodes = data.nodes;
+				if (selectedId != null && !data.nodes.some((n) => n.id === selectedId)) selectedId = null;
+			}
+		} catch {
+			/* offline? beim nächsten Mal wieder */
+		}
+	}
+
+	function zeigeFehler(text) {
+		fehler = text;
+		setTimeout(() => (fehler = ''), 4000);
 	}
 
 	async function senden(body) {
 		busy++;
+		stand++;
+		let ergebnis = null;
 		try {
 			const res = await fetch(`/api/karten/${mapId}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(body)
 			});
-			if (!res.ok) {
-				fehler = (await res.text()) || 'Speichern fehlgeschlagen';
-				setTimeout(() => (fehler = ''), 4000);
-				return null;
+			if (res.ok) {
+				ergebnis = await res.json();
+				nodes = ergebnis.nodes;
+			} else {
+				const info = await res.json().catch(() => null);
+				zeigeFehler(info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Speichern fehlgeschlagen'));
 			}
-			const data = await res.json();
-			nodes = data.nodes;
-			return data;
-		} finally {
-			busy--;
+		} catch {
+			zeigeFehler('Keine Verbindung zum Server.');
 		}
+		busy--;
+		// nach einem Fehler den echten Stand vom Server holen
+		if (!ergebnis && busy === 0) aktualisieren(true);
+		return ergebnis;
 	}
 
 	// ---------- Ast-Helfer ----------
@@ -78,8 +99,12 @@
 		return { x: (clientX - r.left - view.x) / view.scale, y: (clientY - r.top - view.y) / view.scale };
 	}
 
+	// Auswahl vor einem Klick auf den Hintergrund merken (für „Doppelklick = Idee am ausgewählten Knoten")
+	let vorherAuswahl = null;
+
 	function hintergrundDown(e) {
 		if (e.button !== 0) return;
+		vorherAuswahl = selectedId != null ? { id: selectedId, t: e.timeStamp } : vorherAuswahl;
 		selectedId = null;
 		drag = { art: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
 		flaeche.setPointerCapture(e.pointerId);
@@ -88,14 +113,15 @@
 	function knotenDown(e, n) {
 		if (e.button !== 0 || editingId === n.id) return;
 		e.stopPropagation();
+		flaeche.focus({ preventScroll: true }); // ohne Scrollen, sonst rutscht der Knoten unter der Maus weg
 		selectedId = n.id;
 		if (!canEdit) return;
 		const ids = nachfahren(n.id);
 		drag = {
-			art: 'knoten', sx: e.clientX, sy: e.clientY, moved: false,
+			art: 'knoten', sx: e.clientX, sy: e.clientY, moved: false, pointerId: e.pointerId,
 			start: ids.map((id) => ({ id, x: byId.get(id).x, y: byId.get(id).y }))
 		};
-		flaeche.setPointerCapture(e.pointerId);
+		// Zeiger erst festhalten, wenn wirklich gezogen wird (sonst landet ein Doppelklick beim Hintergrund)
 	}
 
 	function move(e) {
@@ -105,7 +131,11 @@
 			view.x = drag.vx + dx;
 			view.y = drag.vy + dy;
 		} else {
-			if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+			if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) {
+				drag.moved = true;
+				try { flaeche.setPointerCapture(drag.pointerId); } catch { /* Zeiger schon weg */ }
+			}
+			if (!drag.moved) return;
 			for (const s of drag.start) {
 				const n = byId.get(s.id);
 				if (n) { n.x = s.x + dx / view.scale; n.y = s.y + dy / view.scale; }
@@ -177,7 +207,7 @@
 				await senden({ op: 'update', id, text });
 			}
 		}
-		flaeche?.focus();
+		flaeche?.focus({ preventScroll: true });
 	}
 
 	async function loeschen(n = selected) {
@@ -195,16 +225,25 @@
 	}
 
 	function taste(e) {
-		if (editingId != null) return;
-		if (e.key === 'Tab') { e.preventDefault(); neueIdee(); }
+		// nur Tasten, die direkt auf der Karte gedrückt werden (nicht beim Tippen im Textfeld)
+		if (editingId != null || e.target !== flaeche) return;
+		if (e.key === 'Tab') {
+			if (!canEdit || e.shiftKey) return; // sonst kommt man mit der Tastatur nicht mehr heraus
+			e.preventDefault();
+			neueIdee();
+		}
 		else if (e.key === 'Enter' && selected) { e.preventDefault(); bearbeiten(selected); }
 		else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); loeschen(); }
 		else if (e.key === 'Escape') selectedId = null;
 	}
 
 	function hintergrundDoppel(e) {
-		if (!canEdit) return;
-		neueIdee(selected ?? root, zuWelt(e.clientX, e.clientY));
+		if (!canEdit || editingId != null) return;
+		// Doppelklick doch auf einem Knoten gelandet? Dann bearbeiten statt neue Idee.
+		const knotenEl = e.target instanceof Element ? e.target.closest('.knoten') : null;
+		if (knotenEl) return;
+		const frueher = vorherAuswahl && e.timeStamp - vorherAuswahl.t < 800 ? byId.get(vorherAuswahl.id) : null;
+		neueIdee(frueher ?? root, zuWelt(e.clientX, e.clientY));
 	}
 
 	function pfad(a, b) {
@@ -263,7 +302,7 @@
 			 class={['knoten', { 'mitte': n.parent_id == null, 'gewaehlt': selectedId === n.id }]}
 				style="left:{n.x}px; top:{n.y}px; --farbe:{n.color}"
 				onpointerdown={(e) => knotenDown(e, n)}
-				ondblclick={(e) => { e.stopPropagation(); bearbeiten(n); }}
+				ondblclick={(e) => { e.stopPropagation(); if (editingId !== n.id) bearbeiten(n); }}
 			>
 				{#if editingId === n.id}
 					<textarea
@@ -272,7 +311,9 @@
 						maxlength="300"
 						rows="2"
 						onpointerdown={(e) => e.stopPropagation()}
+						ondblclick={(e) => e.stopPropagation()}
 						onkeydown={(e) => {
+							e.stopPropagation();
 							if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fertig(); }
 							if (e.key === 'Escape') fertig(false);
 						}}
@@ -290,7 +331,7 @@
 </div>
 
 <style>
-	.werkzeug { margin-bottom: .6rem; min-height: 2.4rem; }
+	.werkzeug { margin-bottom: .6rem; height: 2.6rem; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
 	.rechts { margin-left: auto; gap: .4rem; }
 	.farben { display: inline-flex; gap: .25rem; }
 	.farbe {

@@ -20,11 +20,18 @@ export function canEditDepartment(user, department) {
 }
 
 export function requireEditDepartment(user, department) {
-	if (!canEditDepartment(user, department)) error(403, `Tritt erst der Abteilung „${department.name}" bei.`);
+	if (!canEditDepartment(user, department)) error(403, `Frag erst den Beitritt zur Abteilung „${department.name}" an.`);
 }
 
 /** Mindmap bearbeiten: gemeinsame wie Abteilung, persönliche nur der Besitzer. */
 export function canEditMap(user, map, department) {
 	if (map.owner_id) return map.owner_id === user.id;
 	return canEditDepartment(user, department);
+}
+
+/** Beitrittsanfragen bestätigen: Admins und Mitglieder der Abteilung. */
+export function canApproveJoin(user, department) {
+	if (!user) return false;
+	if (user.role === 'admin') return true;
+	return isMember(user, department.id);
 }

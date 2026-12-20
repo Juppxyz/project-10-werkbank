@@ -4,7 +4,8 @@
 	const fehlerText = {
 		'keine-einladung': 'Dich kennt die Werkbank noch nicht. Frag nach einem Einladungslink!',
 		sitzung: 'Die Anmeldung ist abgelaufen. Versuch es nochmal.',
-		discord: 'Discord hat nicht mitgespielt. Versuch es nochmal.'
+		discord: 'Discord hat nicht mitgespielt. Versuch es nochmal.',
+		gesperrt: 'Du wurdest aus der Gilde verbannt. Wende dich an den Admin.'
 	};
 </script>
 

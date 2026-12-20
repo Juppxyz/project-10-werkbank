@@ -4,11 +4,18 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      # Die Werkbank läuft hinter Caddy. Diese Angaben sagen ihr, wo die echte Adresse
+      # und die echte IP der Besucher stehen (wichtig für den Schutz gegen Bots).
       PROTOCOL_HEADER: x-forwarded-proto
       HOST_HEADER: x-forwarded-host
+      ADDRESS_HEADER: x-forwarded-for
+      XFF_DEPTH: "1"
+      # Maximale Größe einer Anfrage (Schutz gegen riesige Uploads)
+      BODY_SIZE_LIMIT: "256K"
     volumes:
-      - ./data:/data
-    # Nur lokal erreichbar; nach außen geht es über Caddy (HTTPS)
+      # Alle Daten (die Datenbank) liegen in diesem Docker-Volume
+      - werkbank_data:/data
+    # Nur lokal auf dem Server erreichbar; nach außen geht es über Caddy (HTTPS)
     ports:
       - "127.0.0.1:3000:3000"
 
@@ -27,4 +34,5 @@ services:
       - werkbank
 
 volumes:
+  werkbank_data:
   caddy_data:

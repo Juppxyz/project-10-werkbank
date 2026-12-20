@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { db } from '#lib/server/db.js';
+import { db, detachNodes } from '#lib/server/db.js';
 import { getDepartment, canEditDepartment } from '#lib/server/rechte.js';
 
 export function load({ params }) {
@@ -23,7 +23,9 @@ export const actions = {
 		const persoenlich = form.get('art') === 'persoenlich';
 		if (!title) return fail(400, { fehler: 'Gib der Karte einen Namen.' });
 		// Gemeinsame Karten nur für Mitglieder, persönliche darf jeder anlegen.
-		if (!persoenlich && !canEditDepartment(locals.user, department)) return fail(403, { fehler: 'Tritt erst bei.' });
+		if (!persoenlich && !canEditDepartment(locals.user, department)) return fail(403, { fehler: 'Gemeinsame Karten nur für Mitglieder. Frag erst den Beitritt an.' });
+		const anzahl = db.prepare('SELECT COUNT(*) AS c FROM maps WHERE created_by = ?').get(locals.user.id).c;
+		if (anzahl >= 100) return fail(400, { fehler: 'Du hast schon 100 Karten angelegt. Räum erst ein paar auf.' });
 
 		const id = db.transaction(() => {
 			const mapId = Number(
@@ -42,6 +44,9 @@ export const actions = {
 		if (!map) return fail(404);
 		const darf = locals.user.role === 'admin' || map.owner_id === locals.user.id || (!map.owner_id && map.created_by === locals.user.id);
 		if (!darf) return fail(403, { fehler: 'Nur wer die Karte angelegt hat (oder der Admin), darf sie löschen.' });
-		db.prepare('DELETE FROM maps WHERE id = ?').run(id);
+		db.transaction(() => {
+			detachNodes('map_id = ?', id);
+			db.prepare('DELETE FROM maps WHERE id = ?').run(id);
+		})();
 	}
 };

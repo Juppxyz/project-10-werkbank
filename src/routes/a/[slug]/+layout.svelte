@@ -17,7 +17,7 @@
 		<div class="reihe">
 			{#each data.members as u (u.id)}<Avatar user={u} size={28} />{/each}
 			{#if !data.canEdit}
-				<span class="hinweis">👀 Nur zuschauen. <a href="/a">Tritt bei</a>, um mitzumachen.</span>
+				<span class="hinweis">👀 Nur zuschauen. <a href="/a">Frag den Beitritt an</a>, um mitzumachen.</span>
 			{/if}
 		</div>
 	</div>

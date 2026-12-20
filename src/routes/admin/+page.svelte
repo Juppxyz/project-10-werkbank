@@ -32,8 +32,8 @@
 			{#each data.invites as i (i.code)}
 				<li>
 					<b>{i.note || 'ohne Notiz'}</b>
-					{#if i.used_by}
-						<span class="blass">✅ eingelöst von {i.used_by_name ?? 'gelöscht'}</span>
+					{#if i.used_at}
+						<span class="blass">✅ eingelöst von {i.used_by_name ?? 'jemandem, der nicht mehr da ist'}</span>
 					{:else if i.expires_at < data.now}
 						<span class="blass">⌛ abgelaufen</span>
 					{:else}
@@ -57,14 +57,16 @@
 					<Avatar user={u} size={28} />
 					<b>{u.name}</b>
 					<span class="blass">{u.role === 'admin' ? '👑 Admin' : 'Mitglied'}</span>
-					{#if u.id !== data.user.id}
+					{#if data.bootstrap.includes(u.discord_id)}
+						<span class="blass" title="Steht in ADMIN_DISCORD_IDS">🔒 fest</span>
+					{:else if u.id !== data.user.id}
 						<span style="flex:1"></span>
 						<form method="POST" action="?/rolle" use:enhance>
 							<input type="hidden" name="id" value={u.id} />
 							<input type="hidden" name="rolle" value={u.role === 'admin' ? 'member' : 'admin'} />
 							<button class="holz klein">{u.role === 'admin' ? 'Krone abnehmen' : 'Zum Admin'}</button>
 						</form>
-						<form method="POST" action="?/entfernen" use:enhance={frage(`${u.name} wirklich aus der Gilde werfen?`)}>
+						<form method="POST" action="?/entfernen" use:enhance={frage(`${u.name} wirklich verbannen? Die Person kommt auch mit neuer Einladung nicht mehr rein. Ihre persönlichen Karten werden zu gemeinsamen Karten.`)}>
 							<input type="hidden" name="id" value={u.id} />
 							<button class="leise" title="Entfernen">🚪</button>
 						</form>
@@ -74,6 +76,25 @@
 		</ul>
 	</section>
 </div>
+
+{#if data.banned.length}
+	<section class="pergament abt">
+		<h2>⛓️ Verbannte</h2>
+		<ul class="liste">
+			{#each data.banned as b (b.discord_id)}
+				<li>
+					<b>{b.name}</b>
+					<span class="blass">seit {datum(b.banned_at)}</span>
+					<span style="flex:1"></span>
+					<form method="POST" action="?/entbannen" use:enhance={frage(`${b.name} begnadigen? Danach braucht die Person wieder eine Einladung.`)}>
+						<input type="hidden" name="discord_id" value={b.discord_id} />
+						<button class="holz klein">Begnadigen</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 <section class="pergament abt">
 	<h2>🛡️ Abteilungen</h2>

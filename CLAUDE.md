@@ -15,9 +15,9 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 | Datei/Ordner | Inhalt |
 |---|---|
 | `src/lib/server/db.js` | Datenbank und Schema. **Neue Tabellen/Spalten nur als neuen Eintrag ans Ende von `migrations` anhängen**, nie alte Einträge ändern. |
-| `src/lib/server/auth.js` | Sitzungen, Einladungen, Rate-Limit |
+| `src/lib/server/auth.js` | Sitzungen, Einladungen, Verbannungen, Rate-Limit, Cookie-Namen |
 | `src/lib/server/rechte.js` | Wer darf was. Jede Änderung von Daten muss hier prüfen. |
-| `src/hooks.server.js` | Login-Pflicht für alle Seiten, Admin-Schutz, Sicherheits-Header |
+| `src/hooks.server.js` | Login-Pflicht für alle Seiten, Admin-Schutz, Schreib-Bremse, Sicherheits-Header. Prüft `event.route.id`, nicht die rohe URL. |
 | `src/routes/auth/` | Discord-Login (und Dev-Login, nur mit `DEV_LOGIN=true`) |
 | `src/routes/api/` | JSON-Schnittstellen für Mindmap und Aufgaben |
 | `src/routes/a/[slug]/` | Seite einer Abteilung (Mindmaps, Aufgaben) |
@@ -27,7 +27,9 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 
 ## Regeln
 
-1. **Sicherheit:** Jede Aktion, die Daten ändert, prüft im Server-Code die Rechte (`rechte.js`). Nie nur im Browser prüfen. Texte von Nutzern nie mit `{@html}` ausgeben.
+1. **Sicherheit:** Jede Aktion, die Daten ändert, prüft im Server-Code die Rechte (`rechte.js`). Nie nur im Browser prüfen. Auch jede `load`-Funktion einer geschützten Seite prüft selbst (wie `istAdmin` im Thronsaal). Texte von Nutzern nie mit `{@html}` ausgeben. JSON in API-Routen mit `leseJson()` lesen.
+   Knoten nie per Kaskade löschen lassen: vorher `detachNodes()` aus `db.js` aufrufen (sonst „triggers nested too deep" bei tiefen Ästen).
+   Externe Weiterleitungen brauchen in SvelteKit 3 `redirect(302, url, { external: ['https://…'] })`.
 2. **Design:** verspielt, Fantasy (Pergament, Wappen, Wachssiegel, Holz). Vorhandene Klassen nutzen: `.pergament`, `.banner`, `.reihe`, `.raster`, `.blass`; Knöpfe: `button` (Siegel-rot), `.gold`, `.holz`, `.klein`, `.leise`. Farben als CSS-Variablen in `app.css`.
 3. **Sprache:** Oberfläche und Code-Kommentare auf Deutsch.
 4. **Klein bleiben:** kein Framework-Wechsel, keine großen neuen Abhängigkeiten ohne Rückfrage.

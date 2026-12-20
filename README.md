@@ -6,18 +6,25 @@ Anmeldung nur über Discord und nur mit Einladung.
 ## Was kann sie (Version 0.1)?
 
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
-- **Abteilungen** mit Wappen (z. B. Allgemein, Design, Fantasy, Technik). Jeder kann beitreten und verlassen. „Allgemein“ gehört allen.
+- **Abteilungen** mit Wappen (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
 - **Mindmaps** pro Abteilung, entweder *gemeinsam* (alle Mitglieder bearbeiten) oder *persönlich* (nur du bearbeitest, alle lesen). Änderungen der anderen erscheinen nach ein paar Sekunden von selbst.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
 - **Gefährten-Seite** mit allen Mitgliedern.
-- **Admin-Bereich („Thronsaal“)**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute entfernen.
+- **Admin-Bereich („Thronsaal“)**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute verbannen (kommen auch mit neuer Einladung nicht mehr rein) und begnadigen.
+
+### Schutz gegen Bots und Unfug
+
+- Ohne Einladung oder Eintrag in `ADMIN_DISCORD_IDS` kommt niemand rein, auch nicht mit Discord-Konto.
+- Einladungslinks gelten einmal und 7 Tage. Wer verbannt wird, kommt auch mit neuem Link nicht zurück.
+- Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person.
+- Cookies nur über HTTPS und nur für genau diese Subdomain (`__Host-`), Content-Security-Policy, HSTS, keine Einbettung in fremde Seiten, keine Suchmaschinen.
 
 ### Wer darf was?
 
 | | Ansehen | Bearbeiten |
 |---|---|---|
 | Allgemein | alle | alle |
-| andere Abteilung | alle | Mitglieder der Abteilung + Admin |
+| andere Abteilung | alle | Mitglieder der Abteilung + Admin (Beitritt auf Anfrage) |
 | persönliche Mindmap | alle | nur Besitzer |
 | Thronsaal | Admin | Admin |
 
@@ -43,7 +50,7 @@ In Discord: Einstellungen > Erweitert > **Entwicklermodus** an. Dann Rechtsklick
 ### 3. Starten
 
 ```bash
-git clone <repo-url> werkbank
+git clone git@github.com:Juppxyz/project-10-werkbank.git werkbank
 cd werkbank
 cp .env.example .env
 nano .env            # ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ADMIN_DISCORD_IDS eintragen
@@ -64,13 +71,14 @@ docker compose up -d --build
 
 ### Sicherung
 
-Alle Daten liegen in **einer Datei**: `data/werkbank.db`. Zum Sichern:
+Alle Daten liegen in **einer Datei** (`werkbank.db`) im Docker-Volume `werkbank_data`. Zum Sichern:
 
 ```bash
 docker compose exec werkbank node -e "require('better-sqlite3')('/data/werkbank.db').backup('/data/backup.db')"
+docker compose cp werkbank:/data/backup.db ./werkbank-backup-$(date +%F).db
 ```
 
-und `data/backup.db` irgendwo hin kopieren (oder einfach den ganzen `data`-Ordner bei gestopptem Container).
+Die Datei `werkbank-backup-….db` dann irgendwo anders hin kopieren.
 
 ---
 
@@ -83,7 +91,7 @@ npm install
 DEV_LOGIN=true npm run dev
 ```
 
-Dann <http://localhost:5173> öffnen. Mit `DEV_LOGIN=true` gibt es auf der Login-Seite ein Namensfeld, man braucht also kein Discord. Die erste Person wird Admin. **Auf dem Server nie einschalten.**
+Dann <http://localhost:5173> öffnen. Mit `DEV_LOGIN=true` gibt es auf der Login-Seite ein Namensfeld, man braucht also kein Discord. Die erste Person wird Admin. Das funktioniert nur, wenn die Seite über `localhost` aufgerufen wird, auf dem Server also nie (trotzdem dort nicht einschalten).
 
 Unter Windows (PowerShell): `$env:DEV_LOGIN="true"; npm run dev`
 

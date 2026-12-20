@@ -18,6 +18,10 @@
 	</div>
 </section>
 
+{#if data.anfragen}
+	<a class="pergament anfrage" href="/a">📯 {data.anfragen} {data.anfragen === 1 ? 'Gefährte möchte' : 'Gefährten möchten'} einer Abteilung beitreten. Jetzt ansehen →</a>
+{/if}
+
 <section class="zahlen">
 	<div class="pergament zahl"><b>{data.zahlen.offen}</b><span>offene Aufgaben</span></div>
 	<div class="pergament zahl"><b>{data.zahlen.fertig}</b><span>erledigt</span></div>
@@ -73,6 +77,7 @@
 </div>
 
 <style>
+	.anfrage { display: block; margin-bottom: 1.25rem; padding: .8rem 1.2rem; text-decoration: none; color: var(--tinte); font-weight: 700; animation: schweben 3s ease-in-out infinite; }
 	.kopf { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
 	.kopf h1 { color: var(--gold-hell); text-shadow: 0 2px 0 #000; margin: 0; }
 	.hell { color: var(--pergament); }

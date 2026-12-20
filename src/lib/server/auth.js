@@ -1,8 +1,15 @@
-// Anmeldung: Sitzungen (Cookies), Einladungen, einfacher Schutz gegen Brute-Force.
+// Anmeldung: Sitzungen (Cookies), Einladungen, einfacher Schutz gegen Brute-Force und Spam.
 import { randomBytes, createHash } from 'node:crypto';
 import { db } from './db.js';
 
-export const SESSION_COOKIE = 'werkbank_sitzung';
+// Auf dem Server (https) bekommen die Cookies das Präfix __Host-. Dann kann keine andere
+// Subdomain (z. B. irgendwas.jupp.xyz) diese Cookies setzen oder überschreiben.
+const HTTPS = (process.env.ORIGIN || '').startsWith('https://');
+const cookieName = (name) => (HTTPS ? `__Host-${name}` : name);
+
+export const SESSION_COOKIE = cookieName('werkbank_sitzung');
+export const STATE_COOKIE = cookieName('werkbank_oauth');
+export const INVITE_COOKIE = cookieName('werkbank_einladung');
 const SESSION_DAYS = 30;
 
 const hash = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
@@ -34,8 +41,12 @@ export function cleanupSessions() {
 	db.prepare('DELETE FROM sessions WHERE expires_at <= unixepoch()').run();
 }
 
-export function cookieOptions(secure, expires) {
-	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), secure, expires };
+/** Optionen für alle Cookies der Werkbank: nur für den Server lesbar, nur über https (auf dem Server). */
+export function cookieOptions(expires) {
+	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), secure: HTTPS, expires };
+}
+export function shortCookieOptions(maxAge) {
+	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), secure: HTTPS, maxAge };
 }
 
 // Admins aus der Umgebung (Discord-IDs, kommagetrennt). Wer hier steht, darf sich ohne Einladung anmelden.
@@ -46,22 +57,55 @@ export function bootstrapAdmins() {
 		.filter(Boolean);
 }
 
+/** Eine Einladung gilt, solange sie nicht eingelöst (used_at) und nicht abgelaufen ist. */
 export function validInvite(code) {
 	if (!code) return null;
 	return (
-		db.prepare('SELECT * FROM invites WHERE code = ? AND used_by IS NULL AND expires_at > unixepoch()').get(code) ?? null
+		db.prepare('SELECT * FROM invites WHERE code = ? AND used_at IS NULL AND expires_at > unixepoch()').get(code) ?? null
 	);
 }
 
-// Sehr einfache Bremse: höchstens N Versuche pro IP und Minute.
+/**
+ * Einladung verbrauchen. Gibt false zurück, wenn sie inzwischen schon benutzt wurde
+ * (z. B. zwei Leute gleichzeitig mit demselben Link).
+ */
+export function consumeInvite(code, userId) {
+	const res = db
+		.prepare('UPDATE invites SET used_by = ?, used_at = unixepoch() WHERE code = ? AND used_at IS NULL AND expires_at > unixepoch()')
+		.run(userId, code);
+	return res.changes === 1;
+}
+
+/** Wurde diese Discord-ID vom Admin aus der Gilde geworfen? Dann hilft auch keine neue Einladung. */
+export function isBanned(discordId) {
+	return !!db.prepare('SELECT 1 FROM banned WHERE discord_id = ?').get(discordId);
+}
+
+// Einfache Bremse: höchstens `max` Aufrufe pro Schlüssel (z. B. IP oder Person) und Minute.
 const hits = new Map();
 export function rateLimited(key, max = 20) {
 	const now = Date.now();
 	const entry = hits.get(key);
 	if (!entry || now - entry.start > 60_000) {
+		if (hits.size > 50_000) aufraeumen(now, true);
 		hits.set(key, { start: now, count: 1 });
 		return false;
 	}
 	entry.count++;
 	return entry.count > max;
+}
+
+function aufraeumen(now = Date.now(), notfall = false) {
+	for (const [k, v] of hits) if (now - v.start > 60_000) hits.delete(k);
+	if (notfall && hits.size > 50_000) hits.clear();
+}
+setInterval(aufraeumen, 5 * 60_000).unref();
+
+/** IP-Adresse des Besuchers (hinter Caddy aus X-Forwarded-For). Fehlt sie, zählt es als „unbekannt". */
+export function besucherIp(getClientAddress) {
+	try {
+		return getClientAddress();
+	} catch {
+		return 'unbekannt';
+	}
 }

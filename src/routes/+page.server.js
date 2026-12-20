@@ -18,5 +18,12 @@ export function load({ locals }) {
 			        (SELECT COUNT(*) FROM nodes) AS ideen`
 		)
 		.get();
-	return { meine, karten, zahlen };
+	// Offene Beitrittsanfragen, die ich bestätigen darf
+	const anfragen = db
+		.prepare(
+			`SELECT COUNT(*) AS c FROM join_requests r
+			 WHERE ? = 'admin' OR EXISTS (SELECT 1 FROM memberships m WHERE m.department_id = r.department_id AND m.user_id = ?)`
+		)
+		.get(locals.user.role, locals.user.id).c;
+	return { meine, karten, zahlen, anfragen };
 }

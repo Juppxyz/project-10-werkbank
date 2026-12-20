@@ -4,6 +4,8 @@
 	let filter = $state('alle');
 	// Anlegen/Bearbeiten nur in Abteilungen, in denen man Mitglied ist (Allgemein: alle; Admin: alle)
 	const editierbar = $derived(data.departments.filter((d) => d.member || d.is_general || data.user.role === 'admin'));
+	// Neue Aufgaben in die gefilterte Abteilung, falls man dort darf, sonst in die erste erlaubte
+	const ziel = $derived(editierbar.find((d) => d.slug === filter) ?? editierbar[0]);
 	const sichtbar = $derived(filter === 'alle' ? data.tasks : data.tasks.filter((t) => t.dep_slug === filter));
 </script>
 
@@ -22,8 +24,18 @@
 </div>
 
 <div class="pergament">
-	<p class="blass">Neue Aufgaben landen in „{editierbar[0]?.name}“. Abteilung im Dialog ändern.</p>
-	<Board tasks={sichtbar} users={data.users} departments={editierbar} />
+	{#if editierbar.length}
+		<p class="blass">
+			Neue Aufgaben landen in „{ziel?.name}“{data.nurMeine ? ' und gehören dir' : ''}. Abteilung im Dialog ändern.
+		</p>
+	{/if}
+	<Board
+		tasks={sichtbar}
+		users={data.users}
+		departments={editierbar}
+		standardDepartment={ziel?.id}
+		assignToMe={data.nurMeine ? data.user.id : null}
+	/>
 </div>
 
 <style>

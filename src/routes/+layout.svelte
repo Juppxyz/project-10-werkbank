@@ -9,7 +9,7 @@
 	import Wappen from '#lib/components/Wappen.svelte';
 
 	let { data, children } = $props();
-	const aktiv = (p) => (p === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(p));
+	const aktiv = (p) => (p === '/' ? page.url.pathname === '/' : page.url.pathname === p || page.url.pathname.startsWith(p + '/'));
 </script>
 
 <svelte:head><title>Werkbank</title></svelte:head>

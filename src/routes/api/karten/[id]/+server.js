@@ -1,6 +1,7 @@
 // Mindmap-Daten lesen und ändern.
 import { json, error } from '@sveltejs/kit';
-import { db } from '#lib/server/db.js';
+import { leseJson } from '#lib/server/json.js';
+import { db, detachNodes } from '#lib/server/db.js';
 import { canEditMap } from '#lib/server/rechte.js';
 
 function loadMap(id) {
@@ -30,7 +31,7 @@ export function GET({ params, locals }) {
 export async function POST({ params, request, locals }) {
 	const { map, department } = loadMap(params.id);
 	if (!canEditMap(locals.user, map, department)) error(403, 'Diese Karte darfst du nicht bearbeiten.');
-	const b = await request.json();
+	const b = await leseJson(request);
 	const uid = locals.user.id;
 	const own = (id) => {
 		const n = db.prepare('SELECT * FROM nodes WHERE id = ? AND map_id = ?').get(Number(id), map.id);
@@ -43,6 +44,16 @@ export async function POST({ params, request, locals }) {
 		const parent = own(b.parent_id);
 		const count = db.prepare('SELECT COUNT(*) AS c FROM nodes WHERE map_id = ?').get(map.id).c;
 		if (count >= 2000) error(400, 'Die Karte ist voll.');
+		// Tiefe begrenzen: sehr lange Ketten machen das Löschen langsam und sind nie sinnvoll
+		const tiefe = db
+			.prepare(
+				`WITH RECURSIVE hoch(id, p, d) AS (
+					SELECT id, parent_id, 1 FROM nodes WHERE id = ?
+					UNION ALL SELECT n.id, n.parent_id, d + 1 FROM nodes n JOIN hoch ON n.id = hoch.p WHERE d < 100
+				) SELECT MAX(d) AS d FROM hoch`
+			)
+			.get(parent.id).d;
+		if (tiefe >= 50) error(400, 'So tief verschachtelt geht es nicht. Häng die Idee weiter oben an.');
 		const res = db
 			.prepare('INSERT INTO nodes (map_id, parent_id, text, x, y, color, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
 			.run(map.id, parent.id, text(b.text), num(b.x), num(b.y), color(b.color ?? '#ffffff'), uid);
@@ -67,7 +78,20 @@ export async function POST({ params, request, locals }) {
 	} else if (b.op === 'delete') {
 		const n = own(b.id);
 		if (n.parent_id == null) error(400, 'Die Mitte kann man nicht löschen.');
-		db.prepare('DELETE FROM nodes WHERE id = ?').run(n.id);
+		// ganzen Ast einsammeln und ohne lange Kaskaden löschen
+		db.transaction(() => {
+			const ids = db
+				.prepare(
+					`WITH RECURSIVE ast(id) AS (
+						SELECT ? UNION SELECT n.id FROM nodes n JOIN ast ON n.parent_id = ast.id
+					) SELECT id FROM ast`
+				)
+				.all(n.id)
+				.map((r) => r.id);
+			const platz = ids.map(() => '?').join(',');
+			detachNodes(`id IN (${platz})`, ...ids);
+			db.prepare(`DELETE FROM nodes WHERE id IN (${platz})`).run(...ids);
+		})();
 	} else {
 		error(400, 'Unbekannte Aktion');
 	}

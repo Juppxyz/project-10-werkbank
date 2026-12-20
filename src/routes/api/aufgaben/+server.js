@@ -1,5 +1,6 @@
 // Aufgaben anlegen, ändern, löschen (wird vom Kanban-Board aufgerufen).
 import { json, error } from '@sveltejs/kit';
+import { leseJson } from '#lib/server/json.js';
 import { db } from '#lib/server/db.js';
 import { STATUS } from '#lib/server/aufgaben.js';
 import { requireEditDepartment } from '#lib/server/rechte.js';
@@ -21,12 +22,14 @@ function checkAssignee(id) {
 }
 
 export async function POST({ request, locals }) {
-	const body = await request.json();
+	const body = await leseJson(request);
 	const d = db.prepare('SELECT * FROM departments WHERE id = ?').get(Number(body.department_id));
 	if (!d) error(400, 'Unbekannte Abteilung');
 	requireEditDepartment(locals.user, d);
 	const title = text(body.title, 200);
 	if (!title) error(400, 'Titel fehlt');
+	const heute = db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE created_by = ? AND created_at > unixepoch() - 86400').get(locals.user.id).c;
+	if (heute >= 300) error(429, 'Heute schon 300 Aufgaben angelegt. Morgen geht es weiter.');
 	const status = STATUS.includes(body.status) ? body.status : 'offen';
 	const res = db
 		.prepare('INSERT INTO tasks (department_id, title, description, status, assignee_id, created_by) VALUES (?, ?, ?, ?, ?, ?)')
@@ -35,7 +38,7 @@ export async function POST({ request, locals }) {
 }
 
 export async function PATCH({ request, locals }) {
-	const body = await request.json();
+	const body = await leseJson(request);
 	const t = loadTask(body.id);
 	requireEditDepartment(locals.user, dep(t.department_id));
 
@@ -57,7 +60,7 @@ export async function PATCH({ request, locals }) {
 }
 
 export async function DELETE({ request, locals }) {
-	const body = await request.json();
+	const body = await leseJson(request);
 	const t = loadTask(body.id);
 	requireEditDepartment(locals.user, dep(t.department_id));
 	db.prepare('DELETE FROM tasks WHERE id = ?').run(t.id);

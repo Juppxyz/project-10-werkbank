@@ -1,38 +1,52 @@
-// Admin: Einladungen, Abteilungen, Rollen. Nur für role = 'admin' (siehe hooks.server.js).
+// Admin („Thronsaal"): Einladungen, Abteilungen, Rollen, Verbannungen.
+// Jede Funktion hier prüft selbst, ob ein Admin angemeldet ist (zusätzlich zu hooks.server.js).
 import { fail, error } from '@sveltejs/kit';
-import { db } from '#lib/server/db.js';
-import { randomToken } from '#lib/server/auth.js';
+import { db, detachNodes } from '#lib/server/db.js';
+import { randomToken, bootstrapAdmins } from '#lib/server/auth.js';
 
-const istAdmin = (locals) => { if (locals.user?.role !== 'admin') error(403); };
+const istAdmin = (locals) => { if (locals.user?.role !== 'admin') error(403, 'Nur für den Admin.'); };
 const slugify = (s) =>
 	s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
 		.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+const RESERVIERT = new Set(['neu', 'aufgaben', 'karte']);
 
-export function load({ url }) {
+export function load({ url, locals }) {
+	istAdmin(locals);
 	return {
 		origin: url.origin,
 		invites: db
 			.prepare(
-				`SELECT i.*, u.name AS used_by_name FROM invites i LEFT JOIN users u ON u.id = i.used_by
+				`SELECT i.code, i.note, i.expires_at, i.used_at, i.used_by, u.name AS used_by_name
+				 FROM invites i LEFT JOIN users u ON u.id = i.used_by
 				 ORDER BY i.used_at IS NOT NULL, i.expires_at DESC LIMIT 50`
 			)
 			.all(),
 		users: db.prepare('SELECT id, name, avatar_url, color, role, discord_id FROM users ORDER BY name COLLATE NOCASE').all(),
+		banned: db.prepare('SELECT discord_id, name, banned_at FROM banned ORDER BY banned_at DESC').all(),
+		bootstrap: bootstrapAdmins(),
 		now: Math.floor(Date.now() / 1000)
 	};
+}
+
+/** Admins aus ADMIN_DISCORD_IDS lassen sich nicht über die Oberfläche absetzen (sie würden beim nächsten Login wieder Admin). */
+function istFestAdmin(id) {
+	const u = db.prepare('SELECT discord_id FROM users WHERE id = ?').get(id);
+	return !!u && bootstrapAdmins().includes(u.discord_id);
 }
 
 export const actions = {
 	einladen: async ({ request, locals }) => {
 		istAdmin(locals);
 		const note = String((await request.formData()).get('note') || '').trim().slice(0, 80);
+		const offen = db.prepare('SELECT COUNT(*) AS c FROM invites WHERE used_at IS NULL AND expires_at > unixepoch()').get().c;
+		if (offen >= 20) return fail(400, { fehler: 'Schon 20 offene Einladungen. Widerrufe erst ein paar.' });
 		db.prepare('INSERT INTO invites (code, note, created_by, expires_at) VALUES (?, ?, ?, unixepoch() + 7*86400)').run(
 			randomToken(18), note, locals.user.id
 		);
 	},
 	widerrufen: async ({ request, locals }) => {
 		istAdmin(locals);
-		db.prepare('DELETE FROM invites WHERE code = ? AND used_by IS NULL').run(String((await request.formData()).get('code')));
+		db.prepare('DELETE FROM invites WHERE code = ? AND used_at IS NULL').run(String((await request.formData()).get('code')));
 	},
 	rolle: async ({ request, locals }) => {
 		istAdmin(locals);
@@ -40,13 +54,35 @@ export const actions = {
 		const id = Number(f.get('id'));
 		const rolle = f.get('rolle') === 'admin' ? 'admin' : 'member';
 		if (id === locals.user.id) return fail(400, { fehler: 'Dich selbst kannst du nicht herabstufen.' });
-		db.prepare('UPDATE users SET role = ? WHERE id = ?').run(rolle, id);
+		if (rolle === 'member' && istFestAdmin(id))
+			return fail(400, { fehler: 'Diese Person steht in ADMIN_DISCORD_IDS. Erst dort austragen, dann absetzen.' });
+		db.transaction(() => {
+			db.prepare('UPDATE users SET role = ? WHERE id = ?').run(rolle, id);
+			// Wer kein Admin mehr ist, dessen offene Einladungen verfallen
+			if (rolle === 'member') db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(id);
+		})();
 	},
 	entfernen: async ({ request, locals }) => {
 		istAdmin(locals);
 		const id = Number((await request.formData()).get('id'));
 		if (id === locals.user.id) return fail(400, { fehler: 'Dich selbst kannst du nicht entfernen.' });
-		db.prepare('DELETE FROM users WHERE id = ?').run(id); // Sitzungen fallen automatisch mit weg
+		if (istFestAdmin(id)) return fail(400, { fehler: 'Diese Person steht in ADMIN_DISCORD_IDS. Erst dort austragen.' });
+		const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+		if (!u) return fail(404, { fehler: 'Gibt es nicht (mehr).' });
+		db.transaction(() => {
+			// Verbannen: diese Discord-ID kommt auch mit einer neuen Einladung nicht mehr rein
+			if (!u.discord_id.startsWith('dev:'))
+				db.prepare('INSERT OR IGNORE INTO banned (discord_id, name, banned_by) VALUES (?, ?, ?)').run(u.discord_id, u.name, locals.user.id);
+			// Persönliche Karten bleiben erhalten und werden zu gemeinsamen Karten
+			db.prepare('UPDATE maps SET owner_id = NULL WHERE owner_id = ?').run(id);
+			db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(id);
+			db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+			db.prepare('DELETE FROM users WHERE id = ?').run(id);
+		})();
+	},
+	entbannen: async ({ request, locals }) => {
+		istAdmin(locals);
+		db.prepare('DELETE FROM banned WHERE discord_id = ?').run(String((await request.formData()).get('discord_id')));
 	},
 	abteilung: async ({ request, locals }) => {
 		istAdmin(locals);
@@ -62,8 +98,8 @@ export const actions = {
 			db.prepare('UPDATE departments SET name = ?, emoji = ?, color = ?, description = ? WHERE id = ?').run(name, emoji, color, description, id);
 		} else {
 			const slug = slugify(name);
-			if (!slug || db.prepare('SELECT 1 FROM departments WHERE slug = ?').get(slug) || ['neu'].includes(slug))
-				return fail(400, { fehler: 'Diesen Namen gibt es schon.' });
+			if (!slug || RESERVIERT.has(slug) || db.prepare('SELECT 1 FROM departments WHERE slug = ?').get(slug))
+				return fail(400, { fehler: 'Diesen Namen gibt es schon (oder er ist reserviert).' });
 			db.transaction(() => {
 				const depId = Number(
 					db.prepare('INSERT INTO departments (slug, name, emoji, color, description) VALUES (?, ?, ?, ?, ?)')
@@ -77,6 +113,12 @@ export const actions = {
 	abteilungLoeschen: async ({ request, locals }) => {
 		istAdmin(locals);
 		const id = Number((await request.formData()).get('id'));
-		db.prepare('DELETE FROM departments WHERE id = ? AND is_general = 0').run(id);
+		const d = db.prepare('SELECT * FROM departments WHERE id = ?').get(id);
+		if (!d) return fail(404, { fehler: 'Diese Abteilung gibt es nicht.' });
+		if (d.is_general) return fail(400, { fehler: 'Die allgemeine Abteilung bleibt.' });
+		db.transaction(() => {
+			detachNodes('map_id IN (SELECT id FROM maps WHERE department_id = ?)', id);
+			db.prepare('DELETE FROM departments WHERE id = ?').run(id);
+		})();
 	}
 };
