@@ -1,19 +1,23 @@
 <!--
-	Mindmap: Knoten verschieben, verbinden, beschriften.
-	Bedienung:
+	Mindmap: Ideen sammeln, verbinden, gestalten.
+	Bedienung (Kurzfassung, die ausführliche Hilfe steckt hinter dem ❔-Knopf):
 	- Hintergrund ziehen = Karte verschieben, Mausrad = zoomen
-	- Knoten ziehen = Knoten mitsamt Ast verschieben
-	- Doppelklick auf Knoten = Text bearbeiten
-	- Doppelklick auf Hintergrund = neue Idee am ausgewählten Knoten (oder an der Mitte)
-	- Tasten: Tab = neue Idee, Enter = bearbeiten, Entf = löschen
+	- Idee ziehen = Idee samt Ast verschieben; auf eine andere Idee fallen lassen = dort anhängen
+	- Doppelklick auf eine Idee = Text bearbeiten, Doppelklick auf den Hintergrund = neue Idee
+	- Tasten: Tab = Unteridee, Strg+Enter = Nachbaridee, Enter/F2 = bearbeiten, Entf = löschen,
+	  Pfeile = Auswahl wandern, Leertaste = Ast ein-/ausklappen, Strg+Z / Strg+Y = rückgängig / wiederholen,
+	  Strg+C / Strg+V = kopieren / einfügen (auch Listen aus ChatGPT oder Claude!), Strg+D = duplizieren
 -->
 <script>
 	import { onMount, tick } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { FORMEN, GROESSEN, SYMBOLE, FARBEN } from '../mindmap.js';
 
 	/** onDaten: wird mit jeder Antwort vom Server aufgerufen (z. B. für die Chronik daneben). */
 	let { mapId, initialNodes, canEdit, onDaten = null } = $props();
 
-	const FARBEN = ['#ffffff', '#ffd34d', '#ff8fb1', '#b18cff', '#6fd3c4', '#8fd46a', '#7ec8e3', '#ff9f5b'];
+	const ABLAGE = 'werkbank-mindmap-ablage'; // eigene Zwischenablage im Browser (behält Formen und Farben)
+	const groesse = Object.fromEntries(GROESSEN.map((g) => [g.id, g.faktor]));
 
 	// svelte-ignore state_referenced_locally
 	let nodes = $state(structuredClone(initialNodes));
@@ -21,15 +25,93 @@
 	let selectedId = $state(null);
 	let editingId = $state(null);
 	let editText = $state('');
-	let fehler = $state('');
+	let meldung = $state(null); // { text, art: 'fehler' | 'ok' }
+	let offen = $state(null); // welches Aufklapp-Menü offen ist
+	let hilfeOffen = $state(false);
+	let suche = $state('');
+	let trefferNr = $state(-1);
+	let gleiten = $state(false); // kurz weiche Bewegung beim Aufräumen
+	let zielId = $state(null); // Idee, an die beim Loslassen angehängt wird
 	let flaeche;
+	let editor;
+	let suchfeld;
 	let busy = 0; // laufende Speichervorgänge: währenddessen nicht vom Server überschreiben
 	let stand = 0; // zählt eigene Änderungen; veraltete Antworten vom Server werden verworfen
 
 	const byId = $derived(new Map(nodes.map((n) => [n.id, n])));
 	const root = $derived(nodes.find((n) => n.parent_id == null));
 	const selected = $derived(selectedId != null ? byId.get(selectedId) : null);
+	const kinderMap = $derived.by(() => {
+		const m = new Map();
+		for (const n of nodes) if (n.parent_id != null) (m.get(n.parent_id) ?? m.set(n.parent_id, []).get(n.parent_id)).push(n.id);
+		return m;
+	});
 
+	// ---------- Ein- und Ausklappen ----------
+	// Wer bearbeiten darf, speichert das Einklappen für alle. Wer nur liest, klappt nur bei sich.
+	const lokalZu = new SvelteMap();
+	const istZu = (n) => (lokalZu.has(n.id) ? lokalZu.get(n.id) : !!n.collapsed);
+	const hatKinder = (n) => (kinderMap.get(n.id)?.length ?? 0) > 0;
+	const versteckt = $derived.by(() => {
+		const set = new Set();
+		const rein = (id) => {
+			for (const k of kinderMap.get(id) ?? []) if (!set.has(k)) { set.add(k); rein(k); }
+		};
+		for (const n of nodes) if (istZu(n)) rein(n.id);
+		return set;
+	});
+	const sichtbar = $derived(nodes.filter((n) => !versteckt.has(n.id)));
+
+	// ---------- Suche ----------
+	const treffer = $derived.by(() => {
+		const s = suche.trim().toLowerCase();
+		if (!s) return [];
+		return nodes.filter((n) => n.text.toLowerCase().includes(s)).sort((a, b) => a.y - b.y || a.x - b.x);
+	});
+	const trefferIds = $derived(new Set(treffer.map((n) => n.id)));
+
+	// ---------- Rückgängig / Wiederholen ----------
+	// Jeder Eintrag kennt zwei Wege: zurueck() und vor(). Beide liefern true, wenn es geklappt hat.
+	// Wird eine gelöschte Idee zurückgeholt, bekommt sie eine neue Nummer: „alias" merkt sich alt -> neu.
+	let verlauf = $state.raw([]);
+	let zukunft = $state.raw([]);
+	let verlaufArbeitet = $state(false);
+	const alias = new Map();
+	const echt = (id) => {
+		for (let i = 0; i < 1000 && alias.has(id); i++) id = alias.get(id);
+		return id;
+	};
+
+	function merken(eintrag) {
+		verlauf = [...verlauf.slice(-99), eintrag];
+		zukunft = [];
+	}
+
+	async function zurueck() {
+		const e = verlauf.at(-1);
+		if (!e || verlaufArbeitet || !canEdit || editingId != null) return;
+		verlaufArbeitet = true;
+		verlauf = verlauf.slice(0, -1);
+		if (await e.zurueck()) {
+			zukunft = [...zukunft, e];
+			zeige(`↶ ${e.name} rückgängig gemacht`, 'ok');
+		} else zeige(`„${e.name}" lässt sich nicht mehr rückgängig machen. Vermutlich hat jemand anderes daran gearbeitet.`);
+		verlaufArbeitet = false;
+	}
+
+	async function wiederholen() {
+		const e = zukunft.at(-1);
+		if (!e || verlaufArbeitet || !canEdit || editingId != null) return;
+		verlaufArbeitet = true;
+		zukunft = zukunft.slice(0, -1);
+		if (await e.vor()) {
+			verlauf = [...verlauf, e];
+			zeige(`↷ ${e.name} wiederholt`, 'ok');
+		} else zeige(`„${e.name}" lässt sich nicht wiederholen.`);
+		verlaufArbeitet = false;
+	}
+
+	// ---------- Server ----------
 	onMount(() => {
 		// Karte mittig ausrichten
 		const r = flaeche.getBoundingClientRect();
@@ -55,9 +137,11 @@
 		}
 	}
 
-	function zeigeFehler(text) {
-		fehler = text;
-		setTimeout(() => (fehler = ''), 4000);
+	let meldungTimer;
+	function zeige(text, art = 'fehler') {
+		meldung = { text, art };
+		clearTimeout(meldungTimer);
+		meldungTimer = setTimeout(() => (meldung = null), art === 'ok' ? 2200 : 4500);
 	}
 
 	async function senden(body) {
@@ -76,10 +160,10 @@
 				onDaten?.(ergebnis);
 			} else {
 				const info = await res.json().catch(() => null);
-				zeigeFehler(info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Speichern fehlgeschlagen'));
+				zeige(info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Speichern fehlgeschlagen'));
 			}
 		} catch {
-			zeigeFehler('Keine Verbindung zum Server.');
+			zeige('Keine Verbindung zum Server.');
 		}
 		busy--;
 		// nach einem Fehler den echten Stand vom Server holen
@@ -88,10 +172,72 @@
 	}
 
 	// ---------- Ast-Helfer ----------
+	/** Der Knoten selbst und alles darunter (Eltern immer vor ihren Kindern). */
 	function nachfahren(id) {
 		const out = [id];
-		for (let i = 0; i < out.length; i++) for (const n of nodes) if (n.parent_id === out[i]) out.push(n.id);
+		for (let i = 0; i < out.length; i++) for (const k of kinderMap.get(out[i]) ?? []) out.push(k);
 		return out;
+	}
+
+	const FELDER = ['text', 'x', 'y', 'color', 'shape', 'size', 'icon', 'collapsed'];
+
+	/** Momentaufnahme eines Astes, z. B. um ihn nach dem Löschen zurückzuholen. */
+	function schnappschuss(id) {
+		const n = byId.get(id);
+		if (!n) return null;
+		return {
+			parent: n.parent_id,
+			nodes: nachfahren(id).map((i) => {
+				const k = byId.get(i);
+				const eintrag = { key: i, parent: i === id ? null : k.parent_id };
+				for (const f of FELDER) eintrag[f] = k[f];
+				return eintrag;
+			})
+		};
+	}
+
+	/** Gelöschten Ast zurückholen. Die neuen Nummern werden in „alias" vermerkt. */
+	async function zurueckholen(snap) {
+		if (!snap || !byId.has(echt(snap.parent))) return false;
+		const res = await senden({ op: 'einsetzen', parent_id: echt(snap.parent), nodes: snap.nodes, grund: 'rueckgaengig' });
+		if (!res) return false;
+		for (const [alt, neu] of Object.entries(res.ids)) alias.set(Number(alt), neu);
+		return true;
+	}
+
+	/** Verlaufseintrag für neu entstandene Ideen (neu, eingefügt, dupliziert). */
+	function merkeNeu(ids, name) {
+		let snaps = [];
+		merken({
+			name,
+			ids,
+			frisch: true, // gleich danach benennen zählt noch zum Anlegen
+			async zurueck() {
+				snaps = ids.map((id) => schnappschuss(echt(id)));
+				if (snaps.some((s) => !s)) return false;
+				for (const s of snaps) if (!(await senden({ op: 'delete', id: s.nodes[0].key }))) return false;
+				return true;
+			},
+			async vor() {
+				for (const s of snaps) if (!(await zurueckholen(s))) return false;
+				return true;
+			}
+		});
+	}
+
+	/** Verlaufseintrag für geänderte Felder einer Idee (Text, Farbe, Form …). */
+	function merkeAenderung(id, vorher, nachher, name) {
+		merken({
+			name,
+			zurueck: async () => byId.has(echt(id)) && !!(await senden({ op: 'update', id: echt(id), ...vorher })),
+			vor: async () => byId.has(echt(id)) && !!(await senden({ op: 'update', id: echt(id), ...nachher }))
+		});
+	}
+
+	/** Verlaufseintrag für verschobene Ideen. */
+	function merkeBewegung(vorher, nachher, name) {
+		const schicke = (liste) => senden({ op: 'move', nodes: liste.map((p) => ({ id: echt(p.id), x: p.x, y: p.y })) });
+		merken({ name, zurueck: async () => !!(await schicke(vorher)), vor: async () => !!(await schicke(nachher)) });
 	}
 
 	// ---------- Ziehen & Zoomen ----------
@@ -116,12 +262,14 @@
 	function knotenDown(e, n) {
 		if (e.button !== 0 || editingId === n.id) return;
 		e.stopPropagation();
+		offen = null;
 		flaeche.focus({ preventScroll: true }); // ohne Scrollen, sonst rutscht der Knoten unter der Maus weg
 		selectedId = n.id;
 		if (!canEdit) return;
 		const ids = nachfahren(n.id);
 		drag = {
 			art: 'knoten', sx: e.clientX, sy: e.clientY, moved: false, pointerId: e.pointerId,
+			ids: new Set(ids),
 			start: ids.map((id) => ({ id, x: byId.get(id).x, y: byId.get(id).y }))
 		};
 		// Zeiger erst festhalten, wenn wirklich gezogen wird (sonst landet ein Doppelklick beim Hintergrund)
@@ -129,6 +277,8 @@
 
 	function move(e) {
 		if (!drag) return;
+		// Maustaste schon draußen losgelassen? Dann jetzt beenden, sonst klebt die Idee am Zeiger.
+		if (e.buttons === 0 && e.pointerType === 'mouse') { up(); return; }
 		const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
 		if (drag.art === 'pan') {
 			view.x = drag.vx + dx;
@@ -143,23 +293,51 @@
 				const n = byId.get(s.id);
 				if (n) { n.x = s.x + dx / view.scale; n.y = s.y + dy / view.scale; }
 			}
+			// Liegt unter dem Mauszeiger eine andere Idee? Dann wird dort angehängt.
+			const unter = document.elementsFromPoint(e.clientX, e.clientY)
+				.map((el) => el.closest?.('.knoten'))
+				.find((el) => el && !drag.ids.has(Number(el.dataset.id)));
+			zielId = unter ? Number(unter.dataset.id) : null;
 		}
 	}
 
-	function up() {
+	async function up() {
 		const d = drag;
 		drag = null;
-		if (d?.art === 'knoten' && d.moved) {
-			senden({ op: 'move', nodes: d.start.map((s) => ({ id: s.id, x: byId.get(s.id).x, y: byId.get(s.id).y })) });
+		const ziel = zielId;
+		zielId = null;
+		if (d?.art !== 'knoten' || !d.moved) return;
+		const nachher = d.start.map((s) => ({ id: s.id, x: byId.get(s.id)?.x ?? s.x, y: byId.get(s.id)?.y ?? s.y }));
+		const n = byId.get(d.start[0].id);
+		if (ziel != null && n && n.parent_id != null && ziel !== n.parent_id) {
+			// Umhängen: erst den neuen Elternteil setzen, dann die Positionen speichern
+			const altParent = n.parent_id;
+			const umhaengen = async (parent, liste) =>
+				!!(await senden({ op: 'update', id: echt(n.id), parent_id: echt(parent) })) &&
+				!!(await senden({ op: 'move', nodes: liste.map((p) => ({ id: echt(p.id), x: p.x, y: p.y })) }));
+			if (await umhaengen(ziel, nachher)) {
+				merken({ name: 'Umhängen', zurueck: () => umhaengen(altParent, d.start), vor: () => umhaengen(ziel, nachher) });
+				zeige(`🪢 an „${byId.get(ziel)?.text ?? '…'}" gehängt`, 'ok');
+			}
+			return;
 		}
+		if (await senden({ op: 'move', nodes: nachher })) merkeBewegung(d.start, nachher, 'Verschieben');
+	}
+
+	function zoomUm(faktor, mx, my) {
+		const neu = Math.min(2.5, Math.max(0.2, view.scale * faktor));
+		view = { scale: neu, x: mx - ((mx - view.x) * neu) / view.scale, y: my - ((my - view.y) * neu) / view.scale };
 	}
 
 	function wheel(e) {
 		e.preventDefault();
 		const r = flaeche.getBoundingClientRect();
-		const mx = e.clientX - r.left, my = e.clientY - r.top;
-		const neu = Math.min(2.5, Math.max(0.25, view.scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-		view = { scale: neu, x: mx - ((mx - view.x) * neu) / view.scale, y: my - ((my - view.y) * neu) / view.scale };
+		zoomUm(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX - r.left, e.clientY - r.top);
+	}
+
+	function zoomMitte(faktor) {
+		const r = flaeche.getBoundingClientRect();
+		zoomUm(faktor, r.width / 2, r.height / 2);
 	}
 
 	function zentrieren() {
@@ -167,47 +345,96 @@
 		view = { x: r.width / 2 - (root?.x ?? 0), y: r.height / 2 - (root?.y ?? 0), scale: 1 };
 	}
 
+	function messen(id) {
+		const el = flaeche?.querySelector(`[data-id="${id}"]`);
+		return el ? { w: el.offsetWidth, h: el.offsetHeight } : { w: 120, h: 44 };
+	}
+
+	/** Zoom und Ausschnitt so wählen, dass alle sichtbaren Ideen hineinpassen. */
+	function allesZeigen() {
+		if (!sichtbar.length) return;
+		let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+		for (const n of sichtbar) {
+			const { w, h } = messen(n.id);
+			x1 = Math.min(x1, n.x - w / 2); x2 = Math.max(x2, n.x + w / 2);
+			y1 = Math.min(y1, n.y - h / 2); y2 = Math.max(y2, n.y + h / 2);
+		}
+		const r = flaeche.getBoundingClientRect();
+		const scale = Math.min(1.5, Math.max(0.2, Math.min((r.width - 60) / (x2 - x1), (r.height - 60) / (y2 - y1))));
+		view = { scale, x: r.width / 2 - ((x1 + x2) / 2) * scale, y: r.height / 2 - ((y1 + y2) / 2) * scale };
+	}
+
+	/** Idee ins Bild holen, falls sie gerade außerhalb liegt. */
+	function insBild(n, immer = false) {
+		const r = flaeche.getBoundingClientRect();
+		const sx = n.x * view.scale + view.x, sy = n.y * view.scale + view.y;
+		if (immer || sx < 60 || sy < 40 || sx > r.width - 60 || sy > r.height - 40)
+			view = { ...view, x: r.width / 2 - n.x * view.scale, y: r.height / 2 - n.y * view.scale };
+	}
+
 	// ---------- Bearbeiten ----------
+	/** Ein freier Platz für eine neue Unteridee von „parent". */
+	function freierPlatz(parent) {
+		const geschwister = kinderMap.get(parent.id)?.length ?? 0;
+		// vom Großelternteil weg nach außen, bei der Mitte rundherum
+		const opa = parent.parent_id != null ? byId.get(parent.parent_id) : null;
+		const basis = opa ? Math.atan2(parent.y - opa.y, parent.x - opa.x) : 0;
+		const winkel = opa ? basis + (geschwister % 2 ? 1 : -1) * Math.ceil(geschwister / 2) * 0.45 : (geschwister * Math.PI * 2) / 7 - Math.PI / 2;
+		const radius = opa ? 190 : 230;
+		return { x: parent.x + Math.cos(winkel) * radius, y: parent.y + Math.sin(winkel) * radius };
+	}
+
 	async function neueIdee(parent = selected ?? root, pos = null) {
 		if (!canEdit || !parent) return;
-		const geschwister = nodes.filter((n) => n.parent_id === parent.id).length;
-		let x, y;
-		if (pos) ({ x, y } = pos);
-		else {
-			// vom Großelternteil weg nach außen, bei der Mitte rundherum
-			const opa = parent.parent_id != null ? byId.get(parent.parent_id) : null;
-			const basis = opa ? Math.atan2(parent.y - opa.y, parent.x - opa.x) : 0;
-			const winkel = opa ? basis + (geschwister % 2 ? 1 : -1) * Math.ceil(geschwister / 2) * 0.45 : (geschwister * Math.PI * 2) / 7 - Math.PI / 2;
-			const radius = opa ? 190 : 230;
-			x = parent.x + Math.cos(winkel) * radius;
-			y = parent.y + Math.sin(winkel) * radius;
-		}
-		const res = await senden({ op: 'add', parent_id: parent.id, text: 'Neue Idee', x, y, color: parent.parent_id == null ? '#ffffff' : parent.color });
+		if (istZu(parent)) await umklappen(parent); // sonst wäre die neue Idee gleich unsichtbar
+		const { x, y } = pos ?? freierPlatz(parent);
+		const unterMitte = parent.parent_id == null;
+		const res = await senden({
+			op: 'add', parent_id: parent.id, text: 'Neue Idee', x, y,
+			color: unterMitte ? '#ffffff' : parent.color,
+			shape: unterMitte ? 'rund' : parent.shape
+		});
 		if (res?.id) {
+			merkeNeu([res.id], 'Neue Idee');
 			selectedId = res.id;
 			await bearbeiten(byId.get(res.id) ?? res.nodes.find((n) => n.id === res.id));
 		}
 	}
 
+	function nachbarIdee() {
+		const s = selected;
+		if (!s || s.parent_id == null) return neueIdee(root);
+		return neueIdee(byId.get(s.parent_id));
+	}
+
 	async function bearbeiten(n) {
 		if (!canEdit || !n) return;
+		offen = null;
 		editingId = n.id;
 		editText = n.text;
 		await tick();
 		const el = document.getElementById('knoten-edit');
-		el?.focus();
+		el?.focus({ preventScroll: true }); // sonst verrutscht die Fläche
 		el?.select();
 	}
 
 	async function fertig(speichern = true) {
 		const id = editingId;
+		if (id == null) return; // schon erledigt (z. B. Enter und danach noch das Verlassen des Feldes)
 		editingId = null;
-		if (speichern && id != null) {
+		const letzter = verlauf.at(-1);
+		const frischAngelegt = letzter?.frisch && letzter.ids.length === 1 && echt(letzter.ids[0]) === id;
+		if (letzter?.frisch) letzter.frisch = false; // eine neue Idee zählt nur, solange man sie direkt benennt
+		if (speichern) {
 			const n = byId.get(id);
 			const text = editText.trim() || '…';
 			if (n && n.text !== text) {
+				const alt = n.text;
 				n.text = text;
-				await senden({ op: 'update', id, text });
+				if (await senden({ op: 'update', id, text })) {
+					// Direkt nach „Neue Idee" gehört das Benennen noch zum Anlegen (ein Schritt zum Rückgängigmachen)
+					if (!frischAngelegt) merkeAenderung(id, { text: alt }, { text }, 'Text ändern');
+				}
 			}
 		}
 		flaeche?.focus({ preventScroll: true });
@@ -216,137 +443,564 @@
 	async function loeschen(n = selected) {
 		if (!canEdit || !n || n.parent_id == null) return;
 		const anz = nachfahren(n.id).length;
-		if (anz > 1 && !confirm(`„${n.text}" und ${anz - 1} weitere Ideen darunter löschen?`)) return;
+		if (anz > 1 && !confirm(`„${n.text}" und ${anz - 1} weitere Ideen darunter löschen?\n(Mit Strg+Z kannst du es rückgängig machen.)`)) return;
+		let snap = schnappschuss(n.id);
+		const id = n.id;
 		selectedId = n.parent_id;
-		await senden({ op: 'delete', id: n.id });
+		if (!(await senden({ op: 'delete', id }))) return;
+		merken({
+			name: 'Löschen',
+			zurueck: () => zurueckholen(snap),
+			async vor() {
+				snap = schnappschuss(echt(id));
+				return !!snap && !!(await senden({ op: 'delete', id: echt(id) }));
+			}
+		});
 	}
 
-	async function faerben(farbe) {
-		if (!selected || !canEdit) return;
-		selected.color = farbe;
-		await senden({ op: 'update', id: selected.id, color: farbe });
+	/** Ein Aussehen-Feld (Farbe, Form, Größe, Symbol) der ausgewählten Idee ändern. */
+	async function aendern(feld, wert, name) {
+		const n = selected;
+		if (!n || !canEdit || n[feld] === wert) return;
+		const alt = n[feld];
+		n[feld] = wert;
+		if (await senden({ op: 'update', id: n.id, [feld]: wert })) merkeAenderung(n.id, { [feld]: alt }, { [feld]: wert }, name);
+	}
+
+	async function umklappen(n = selected) {
+		if (!n || !hatKinder(n)) return;
+		const zu = !istZu(n);
+		if (canEdit) {
+			lokalZu.delete(n.id);
+			n.collapsed = zu ? 1 : 0;
+			await senden({ op: 'update', id: n.id, collapsed: zu });
+		} else lokalZu.set(n.id, zu);
+	}
+
+	// ---------- Kopieren & Einfügen ----------
+	/** Ast als eingerückte Liste (so versteht ihn auch eine KI oder ein Texteditor). */
+	function gliederung(id, tiefe = 0) {
+		const n = byId.get(id);
+		if (!n) return '';
+		const zeile = `${'  '.repeat(tiefe)}- ${n.icon ? n.icon + ' ' : ''}${n.text.replace(/\s*\n\s*/g, ' ')}`;
+		const kinder = (kinderMap.get(id) ?? []).map((k) => byId.get(k)).sort((a, b) => a.y - b.y || a.x - b.x);
+		return [zeile, ...kinder.map((k) => gliederung(k.id, tiefe + 1))].join('\n');
+	}
+
+	function kopieren(e = null) {
+		const n = selected;
+		if (!n) return;
+		const snap = schnappschuss(n.id);
+		const ablage = {
+			text: gliederung(n.id),
+			nodes: snap.nodes.map((k) => ({ ...k, x: k.x - n.x, y: k.y - n.y }))
+		};
+		try { localStorage.setItem(ABLAGE, JSON.stringify(ablage)); } catch { /* voll oder gesperrt */ }
+		if (e?.clipboardData) {
+			e.clipboardData.setData('text/plain', ablage.text);
+			e.preventDefault();
+		} else navigator.clipboard?.writeText(ablage.text).catch(() => {});
+		zeige(`📋 „${n.text}"${snap.nodes.length > 1 ? ` samt ${snap.nodes.length - 1} Unterideen` : ''} kopiert`, 'ok');
+	}
+
+	async function alsListeKopieren() {
+		const text = gliederung(selected?.id ?? root.id);
+		try {
+			await navigator.clipboard.writeText(text);
+			zeige('📜 Als Liste kopiert. Du kannst sie z. B. in einen Chat mit der KI einfügen.', 'ok');
+		} catch {
+			zeige('Kopieren hat der Browser nicht erlaubt.');
+		}
+	}
+
+	/** Eingerückten Text (z. B. eine Liste von ChatGPT) in Ideen verwandeln, ordentlich nach rechts aufgereiht. */
+	function ausText(text) {
+		const zeilen = text.replace(/\t/g, '    ').split(/\r?\n/).filter((z) => z.trim());
+		const liste = [];
+		const stapel = []; // { einzug, key }
+		for (const z of zeilen.slice(0, 500)) {
+			const einzug = z.match(/^\s*/)[0].length;
+			const inhalt = z.trim().replace(/^([-*•+]|\d+[.)])\s+/, '').replace(/^#+\s*/, '').replace(/\*\*(.+?)\*\*/g, '$1').slice(0, 300);
+			while (stapel.length && stapel.at(-1).einzug >= einzug) stapel.pop();
+			const key = `t${liste.length}`;
+			liste.push({ key, parent: stapel.at(-1)?.key ?? null, text: inhalt || '…', x: 0, y: 0, color: '#ffffff', shape: 'rund', size: 'm', icon: '', collapsed: 0 });
+			stapel.push({ einzug, key });
+		}
+		// einfache Baum-Anordnung: Tiefe nach rechts, Blätter untereinander
+		const kinder = new Map();
+		for (const k of liste) if (k.parent) (kinder.get(k.parent) ?? kinder.set(k.parent, []).get(k.parent)).push(k);
+		let zeile = 0;
+		const lege = (k, tiefe) => {
+			const ks = kinder.get(k.key) ?? [];
+			k.x = tiefe * 210;
+			if (!ks.length) k.y = zeile++ * 62;
+			else {
+				for (const c of ks) lege(c, tiefe + 1);
+				k.y = (ks[0].y + ks.at(-1).y) / 2;
+			}
+		};
+		const oben = liste.filter((k) => !k.parent);
+		for (const k of oben) lege(k, 0);
+		const mitte = ((oben[0]?.y ?? 0) + (oben.at(-1)?.y ?? 0)) / 2;
+		for (const k of liste) k.y -= mitte;
+		return liste;
+	}
+
+	async function einsetzenNeu(liste, parent, anker, name) {
+		if (!canEdit || !parent || !liste.length) return;
+		if (liste.length > 500) return zeige('Höchstens 500 Ideen auf einmal.');
+		if (istZu(parent)) await umklappen(parent);
+		const res = await senden({
+			op: 'einsetzen',
+			parent_id: parent.id,
+			nodes: liste.map((k) => ({ ...k, x: anker.x + k.x, y: anker.y + k.y }))
+		});
+		if (!res) return;
+		const ids = liste.filter((k) => k.parent == null).map((k) => res.ids[String(k.key)]);
+		merkeNeu(ids, name);
+		verlauf.at(-1).frisch = false;
+		selectedId = ids[0];
+		await tick();
+		const n = byId.get(ids[0]);
+		if (n) insBild(n);
+		zeige(`📥 ${liste.length === 1 ? 'Eine Idee' : `${liste.length} Ideen`} eingefügt`, 'ok');
+	}
+
+	/** Einfügen: aus der eigenen Ablage (mit Formen und Farben) oder als Text-Liste. */
+	async function einfuegen(text = null) {
+		if (!canEdit || !root) return;
+		let ablage = null;
+		try { ablage = JSON.parse(localStorage.getItem(ABLAGE) || 'null'); } catch { /* kaputt */ }
+		let liste;
+		const eigene = ablage?.nodes?.length && (text == null || text.trim() === ablage.text.trim());
+		if (eigene) liste = ablage.nodes;
+		else if (text?.trim()) liste = ausText(text);
+		else return zeige('Die Zwischenablage ist leer. Erst eine Idee kopieren (Strg+C).');
+		const parent = selected ?? root;
+		const opa = parent.parent_id != null ? byId.get(parent.parent_id) : null;
+		const vorne = opa ? Math.sign(parent.x - opa.x) || 1 : 1;
+		const anker = eigene ? freierPlatz(parent) : { x: parent.x + vorne * 230, y: parent.y };
+		await einsetzenNeu(liste, parent, anker, 'Einfügen');
+	}
+
+	async function einfuegenKnopf() {
+		let text = null;
+		try { text = await navigator.clipboard.readText(); } catch { /* Browser erlaubt es nicht: eigene Ablage nehmen */ }
+		await einfuegen(text);
+	}
+
+	async function duplizieren() {
+		const n = selected;
+		if (!canEdit || !n || n.parent_id == null) return;
+		const snap = schnappschuss(n.id);
+		const liste = snap.nodes.map((k) => ({ ...k, x: k.x - n.x, y: k.y - n.y }));
+		await einsetzenNeu(liste, byId.get(n.parent_id), { x: n.x + 36, y: n.y + 48 }, 'Duplizieren');
+	}
+
+	// ---------- Aufräumen ----------
+	/** Ast (oder ganze Karte) ordentlich als Baum anordnen: links und rechts von der Mitte. */
+	async function aufraeumen() {
+		if (!canEdit || !root) return;
+		const start = selected ?? root;
+		const ABSTAND_X = 70, ABSTAND_Y = 18;
+		const kinder = (n) => (istZu(n) ? [] : (kinderMap.get(n.id) ?? []).map((k) => byId.get(k)).sort((a, b) => a.y - b.y));
+		const masse = new Map(nodes.map((n) => [n.id, versteckt.has(n.id) ? { w: 120, h: 44 } : messen(n.id)]));
+		const hoehe = new Map();
+		const miss = (n) => {
+			const h = Math.max(masse.get(n.id).h + ABSTAND_Y, kinder(n).reduce((s, k) => s + miss(k), 0));
+			hoehe.set(n.id, h);
+			return h;
+		};
+		const pos = new Map();
+		const setze = (n, x, y) => {
+			pos.set(n.id, { x, y });
+			// eingeklappte Unterideen wandern unsichtbar mit
+			if (istZu(n)) for (const d of nachfahren(n.id).slice(1)) pos.set(d, { x: byId.get(d).x + x - n.x, y: byId.get(d).y + y - n.y });
+		};
+		const lege = (n, x, y, richtung) => {
+			setze(n, x, y);
+			const ks = kinder(n);
+			let oben = y - ks.reduce((s, k) => s + hoehe.get(k.id), 0) / 2;
+			for (const k of ks) {
+				const h = hoehe.get(k.id);
+				lege(k, x + richtung * (masse.get(n.id).w / 2 + ABSTAND_X + masse.get(k.id).w / 2), oben + h / 2, richtung);
+				oben += h;
+			}
+		};
+		if (start.parent_id == null) {
+			// Mitte: Äste auf beide Seiten verteilen
+			const ks = kinder(start);
+			ks.forEach(miss);
+			let rechts = ks.filter((k) => k.x >= start.x), links = ks.filter((k) => k.x < start.x);
+			if ((!rechts.length || !links.length) && ks.length > 2) {
+				const gesamt = ks.reduce((s, k) => s + hoehe.get(k.id), 0);
+				let summe = 0;
+				rechts = []; links = [];
+				for (const k of ks) {
+					(summe < gesamt / 2 ? rechts : links).push(k);
+					summe += hoehe.get(k.id);
+				}
+			}
+			setze(start, start.x, start.y);
+			for (const [seite, richtung] of [[rechts, 1], [links, -1]]) {
+				let oben = start.y - seite.reduce((s, k) => s + hoehe.get(k.id), 0) / 2;
+				for (const k of seite) {
+					const h = hoehe.get(k.id);
+					lege(k, start.x + richtung * (masse.get(start.id).w / 2 + ABSTAND_X + 30 + masse.get(k.id).w / 2), oben + h / 2, richtung);
+					oben += h;
+				}
+			}
+		} else {
+			miss(start);
+			const p = byId.get(start.parent_id);
+			lege(start, start.x, start.y, start.x >= p.x ? 1 : -1);
+		}
+		const vorher = [], nachher = [];
+		for (const [id, p] of pos) {
+			const n = byId.get(id);
+			if (Math.abs(n.x - p.x) + Math.abs(n.y - p.y) < 0.5) continue;
+			vorher.push({ id, x: n.x, y: n.y });
+			nachher.push({ id, x: p.x, y: p.y });
+		}
+		if (!nachher.length) return zeige('🧹 Schon ordentlich!', 'ok');
+		gleiten = true;
+		for (const p of nachher) Object.assign(byId.get(p.id), { x: p.x, y: p.y });
+		setTimeout(() => (gleiten = false), 450);
+		if (await senden({ op: 'move', nodes: nachher })) merkeBewegung(vorher, nachher, 'Aufräumen');
+	}
+
+	// ---------- Tastatur ----------
+	/** Mit den Pfeiltasten zur nächsten Idee in diese Richtung springen. */
+	function wandern(dx, dy) {
+		const von = selected ?? root;
+		if (!von) return;
+		let beste = null, wert = Infinity;
+		for (const n of sichtbar) {
+			if (n.id === von.id) continue;
+			const vx = n.x - von.x, vy = n.y - von.y;
+			const entlang = vx * dx + vy * dy;
+			if (entlang <= 5) continue;
+			const w = entlang + Math.abs(vx * dy - vy * dx) * 2;
+			if (w < wert) { wert = w; beste = n; }
+		}
+		if (beste) { selectedId = beste.id; insBild(beste); }
 	}
 
 	function taste(e) {
-		// nur Tasten, die direkt auf der Karte gedrückt werden (nicht beim Tippen im Textfeld)
-		if (editingId != null || e.target !== flaeche) return;
+		if (editingId != null) return;
+		const tippt = e.target instanceof HTMLElement && e.target.closest('input, textarea, select');
+		if (tippt) return;
+		const strg = e.ctrlKey || e.metaKey;
+		const k = e.key.toLowerCase();
+		// Kürzel, die überall im Editor gehen (auch wenn gerade ein Knopf den Fokus hat)
+		if (strg && k === 'z' && !e.shiftKey) { e.preventDefault(); zurueck(); return; }
+		if (strg && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); wiederholen(); return; }
+		if (strg && k === 'f') { e.preventDefault(); suchfeld?.focus(); suchfeld?.select(); return; }
+		if (strg && k === 'd') { e.preventDefault(); duplizieren(); return; }
+		// Der Rest nur direkt auf der Karte
+		if (e.target !== flaeche) return;
 		if (e.key === 'Tab') {
-			if (!canEdit || e.shiftKey) return; // sonst kommt man mit der Tastatur nicht mehr heraus
+			// nur mit ausgewählter Idee, sonst kommt man mit der Tastatur nicht mehr heraus (und erzeugt Müll-Ideen)
+			if (!canEdit || e.shiftKey || selectedId == null) return;
 			e.preventDefault();
 			neueIdee();
-		}
-		else if (e.key === 'Enter' && selected) { e.preventDefault(); bearbeiten(selected); }
+		} else if (e.key === 'Enter' && strg) { e.preventDefault(); nachbarIdee(); }
+		else if ((e.key === 'Enter' || e.key === 'F2') && selected) { e.preventDefault(); bearbeiten(selected); }
 		else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); loeschen(); }
-		else if (e.key === 'Escape') selectedId = null;
+		else if (e.key === ' ' && selected) { e.preventDefault(); umklappen(); }
+		else if (e.key === 'ArrowLeft') { e.preventDefault(); wandern(-1, 0); }
+		else if (e.key === 'ArrowRight') { e.preventDefault(); wandern(1, 0); }
+		else if (e.key === 'ArrowUp') { e.preventDefault(); wandern(0, -1); }
+		else if (e.key === 'ArrowDown') { e.preventDefault(); wandern(0, 1); }
+		else if (e.key === 'Escape') { selectedId = null; offen = null; hilfeOffen = false; }
 	}
+
+	const imEditor = () => {
+		const a = document.activeElement;
+		return !!a && !!editor?.contains(a) && !a.closest('input, textarea');
+	};
 
 	function hintergrundDoppel(e) {
 		if (!canEdit || editingId != null) return;
 		// Doppelklick doch auf einem Knoten gelandet? Dann bearbeiten statt neue Idee.
-		const knotenEl = e.target instanceof Element ? e.target.closest('.knoten') : null;
+		const knotenEl = e.target instanceof Element ? e.target.closest('.knoten, .hilfe-tafel') : null;
 		if (knotenEl) return;
 		const frueher = vorherAuswahl && e.timeStamp - vorherAuswahl.t < 800 ? byId.get(vorherAuswahl.id) : null;
 		neueIdee(frueher ?? root, zuWelt(e.clientX, e.clientY));
+	}
+
+	function sucheWeiter(rueckwaerts = false) {
+		if (!treffer.length) return;
+		trefferNr = (trefferNr + (rueckwaerts ? -1 : 1) + treffer.length) % treffer.length;
+		const n = treffer[trefferNr];
+		// eingeklappte Äste über dem Treffer bei mir aufklappen
+		for (let p = byId.get(n.parent_id); p; p = byId.get(p.parent_id)) if (istZu(p)) lokalZu.set(p.id, false);
+		selectedId = n.id;
+		insBild(n, true);
 	}
 
 	function pfad(a, b) {
 		const mx = (a.x + b.x) / 2;
 		return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
 	}
+
+	const umschalten = (name) => (offen = offen === name ? null : name);
 </script>
 
-<div class="werkzeug reihe">
-	{#if canEdit}
-		<button class="gold klein" onclick={() => neueIdee()}>✨ Neue Idee</button>
-		{#if selected}
-			<button class="holz klein" onclick={() => bearbeiten(selected)}>✏️ Umbenennen</button>
-			<span class="farben">
-				{#each FARBEN as f}
-					<button class={['farbe', { 'an': selected.color === f }]} style="background:{f}" aria-label="Farbe {f}" onclick={() => faerben(f)}></button>
-				{/each}
-			</span>
-			{#if selected.parent_id != null}<button class="klein" onclick={() => loeschen()}>🔥 Löschen</button>{/if}
-		{/if}
-	{/if}
-	<span class="rechts reihe">
-		<button class="holz klein" onclick={() => (view.scale = Math.min(2.5, view.scale * 1.2))} aria-label="Hineinzoomen">＋</button>
-		<button class="holz klein" onclick={() => (view.scale = Math.max(0.25, view.scale / 1.2))} aria-label="Herauszoomen">－</button>
-		<button class="holz klein" onclick={zentrieren}>🧭 Mitte</button>
-	</span>
-</div>
+<svelte:window
+	onpointerdown={(e) => { if (offen && !(e.target instanceof Element && e.target.closest('.aufklapp'))) offen = null; }}
+	oncopy={(e) => { if (imEditor() && selected) kopieren(e); }}
+	onpaste={(e) => { if (imEditor() && canEdit) { e.preventDefault(); einfuegen(e.clipboardData?.getData('text/plain') ?? null); } }}
+/>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div
- class={['flaeche', { 'ziehen': drag?.art === 'pan' }]}
-	bind:this={flaeche}
-	tabindex="0"
-	role="application"
-	aria-label="Mindmap"
-	onpointerdown={hintergrundDown}
-	onpointermove={move}
-	onpointerup={up}
-	onpointercancel={up}
-	ondblclick={hintergrundDoppel}
-	onwheel={wheel}
-	onkeydown={taste}
-	style="background-position:{view.x}px {view.y}px; background-size:{40 * view.scale}px {40 * view.scale}px"
->
-	<div class="welt" style="transform: translate({view.x}px, {view.y}px) scale({view.scale})">
-		<svg class="linien" aria-hidden="true">
-			{#each nodes as n (n.id)}
-				{#if n.parent_id != null && byId.get(n.parent_id)}
-					<path d={pfad(byId.get(n.parent_id), n)} />
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="editor" bind:this={editor} onkeydown={taste}>
+	{#if canEdit}
+		<div class="werkzeug reihe" aria-label="Idee bearbeiten">
+			<button class="gold klein" onclick={() => neueIdee()} title="Unteridee an der ausgewählten Idee (Tab)">✨ Neue Idee</button>
+			<button class="holz klein" disabled={!selected} onclick={() => bearbeiten(selected)} title="Text bearbeiten (Doppelklick, Enter oder F2)">✏️ Text</button>
+			<span class="trenner"></span>
+
+			<span class="aufklapp">
+				<button class="holz klein" disabled={!selected} aria-expanded={offen === 'form'} onclick={() => umschalten('form')}>🔷 Form ▾</button>
+				{#if offen === 'form' && selected}
+					<div class="menue formen" role="menu">
+						{#each FORMEN as f (f.id)}
+							<button class={['wahl', { an: selected.shape === f.id }]} role="menuitem" title={f.name} onclick={() => aendern('shape', f.id, 'Form ändern')}>
+								<span class="look muster f-{f.id}" style="--farbe:{selected.color}">Abc</span>
+								<small>{f.name}</small>
+							</button>
+						{/each}
+					</div>
 				{/if}
-			{/each}
-		</svg>
-		{#each nodes as n (n.id)}
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div
-			 class={['knoten', { 'mitte': n.parent_id == null, 'gewaehlt': selectedId === n.id }]}
-				title={n.updated_by_name ? `Zuletzt geändert von ${n.updated_by_name}` : undefined}
-				style="left:{n.x}px; top:{n.y}px; --farbe:{n.color}"
-				onpointerdown={(e) => knotenDown(e, n)}
-				ondblclick={(e) => { e.stopPropagation(); if (editingId !== n.id) bearbeiten(n); }}
-			>
-				{#if editingId === n.id}
-					<textarea
-						id="knoten-edit"
-						bind:value={editText}
-						maxlength="300"
-						rows="2"
-						onpointerdown={(e) => e.stopPropagation()}
-						ondblclick={(e) => e.stopPropagation()}
-						onkeydown={(e) => {
-							e.stopPropagation();
-							if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fertig(); }
-							if (e.key === 'Escape') fertig(false);
-						}}
-						onblur={() => fertig()}
-					></textarea>
-				{:else}
-					{n.text}
+			</span>
+
+			<span class="aufklapp">
+				<button class="holz klein" disabled={!selected} aria-expanded={offen === 'farbe'} onclick={() => umschalten('farbe')}>
+					<span class="punkt" style="background:{selected?.color ?? '#fff'}"></span> Farbe ▾
+				</button>
+				{#if offen === 'farbe' && selected}
+					<div class="menue farben" role="menu">
+						{#each FARBEN as f (f)}
+							<button class={['farbe', { an: selected.color === f }]} style="background:{f}" aria-label="Farbe {f}" onclick={() => aendern('color', f, 'Farbe ändern')}></button>
+						{/each}
+						<label class="eigene" title="Eigene Farbe">
+							🎨 Eigene: <input type="color" value={selected.color} onchange={(e) => aendern('color', e.currentTarget.value, 'Farbe ändern')} />
+						</label>
+					</div>
 				{/if}
-			</div>
-		{/each}
+			</span>
+
+			<span class="aufklapp">
+				<button class="holz klein" disabled={!selected} aria-expanded={offen === 'groesse'} onclick={() => umschalten('groesse')}>🔠 Größe ▾</button>
+				{#if offen === 'groesse' && selected}
+					<div class="menue liste" role="menu">
+						{#each GROESSEN as g (g.id)}
+							<button class={['wahl zeile', { an: selected.size === g.id }]} role="menuitem" onclick={() => aendern('size', g.id, 'Größe ändern')}>
+								<span style="font-size:{g.faktor}rem">Aa</span> {g.name}
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</span>
+
+			<span class="aufklapp">
+				<button class="holz klein" disabled={!selected} aria-expanded={offen === 'symbol'} onclick={() => umschalten('symbol')}>{selected?.icon || '😀'} Symbol ▾</button>
+				{#if offen === 'symbol' && selected}
+					<div class="menue symbole" role="menu">
+						<button class={['wahl', { an: !selected.icon }]} title="Kein Symbol" onclick={() => aendern('icon', '', 'Symbol entfernen')}>✖</button>
+						{#each SYMBOLE as s (s)}
+							<button class={['wahl', { an: selected.icon === s }]} onclick={() => aendern('icon', s, 'Symbol ändern')}>{s}</button>
+						{/each}
+					</div>
+				{/if}
+			</span>
+			<span class="trenner"></span>
+
+			<button class="holz klein klapp-knopf" disabled={!selected || !hatKinder(selected)} onclick={() => umklappen()} title="Ast ein- oder ausklappen (Leertaste)">
+				{selected && istZu(selected) ? '➕ Aufklappen' : '➖ Einklappen'}
+			</button>
+			<button class="holz klein" disabled={!selected || selected.parent_id == null} onclick={duplizieren} title="Idee samt Ast verdoppeln (Strg+D)">👯 Duplizieren</button>
+			<button class="klein" disabled={!selected || selected.parent_id == null} onclick={() => loeschen()} title="Löschen (Entf)">🔥 Löschen</button>
+		</div>
+	{/if}
+
+	<div class="werkzeug reihe" aria-label="Karte">
+		{#if canEdit}
+			<button class="holz klein" disabled={!verlauf.length || verlaufArbeitet} onclick={zurueck} title={verlauf.length ? `Rückgängig: ${verlauf.at(-1).name} (Strg+Z)` : 'Nichts rückgängig zu machen'} aria-label="Rückgängig">↶</button>
+			<button class="holz klein" disabled={!zukunft.length || verlaufArbeitet} onclick={wiederholen} title={zukunft.length ? `Wiederholen: ${zukunft.at(-1).name} (Strg+Y)` : 'Nichts zu wiederholen'} aria-label="Wiederholen">↷</button>
+			<span class="trenner"></span>
+		{/if}
+		<button class="holz klein" disabled={!selected} onclick={() => kopieren()} title="Idee samt Ast kopieren (Strg+C)">📋 Kopieren</button>
+		{#if canEdit}
+			<button class="holz klein" onclick={einfuegenKnopf} title="Einfügen an der ausgewählten Idee (Strg+V). Klappt auch mit Listen aus ChatGPT oder Claude.">📥 Einfügen</button>
+			<button class="holz klein" onclick={aufraeumen} title="Ausgewählten Ast oder ganze Karte ordentlich anordnen">🧹 Aufräumen</button>
+		{/if}
+		<button class="holz klein" onclick={alsListeKopieren} title="Ausgewählten Ast (oder alles) als Text-Liste kopieren">📜 Als Liste</button>
+		<span class="suche">
+			<input
+				bind:this={suchfeld}
+				type="search"
+				placeholder="🔍 Suchen …"
+				bind:value={suche}
+				oninput={() => (trefferNr = -1)}
+				onkeydown={(e) => {
+					if (e.key === 'Enter') { e.preventDefault(); sucheWeiter(e.shiftKey); }
+					if (e.key === 'Escape') { suche = ''; flaeche.focus({ preventScroll: true }); }
+				}}
+				aria-label="Ideen suchen"
+			/>
+			{#if suche.trim()}<small class="blass">{treffer.length ? `${Math.max(trefferNr, 0) + 1}/${treffer.length}` : 'nichts'}</small>{/if}
+		</span>
+		<span class="rechts reihe">
+			<button class="holz klein" onclick={() => zoomMitte(1 / 1.2)} aria-label="Herauszoomen">－</button>
+			<small class="zoom">{Math.round(view.scale * 100)} %</small>
+			<button class="holz klein" onclick={() => zoomMitte(1.2)} aria-label="Hineinzoomen">＋</button>
+			<button class="holz klein" onclick={zentrieren} title="Zur Mitte">🧭</button>
+			<button class="holz klein" onclick={allesZeigen} title="Alles zeigen">🔭</button>
+			<button class="holz klein" onclick={() => (hilfeOffen = !hilfeOffen)} aria-expanded={hilfeOffen} title="Hilfe">❔</button>
+		</span>
 	</div>
 
-	{#if fehler}<div class="fehler">⚠️ {fehler}</div>{/if}
-	<div class="hilfe">Ziehen = verschieben · Mausrad = zoomen · Doppelklick = neue Idee / umbenennen · Tab, Enter, Entf</div>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<div
+		class={['flaeche', { ziehen: drag?.art === 'pan', gleiten }]}
+		bind:this={flaeche}
+		tabindex="0"
+		role="application"
+		aria-label="Mindmap"
+		onpointerdown={hintergrundDown}
+		onpointermove={move}
+		onpointerup={up}
+		onpointercancel={up}
+		ondblclick={hintergrundDoppel}
+		onwheel={wheel}
+		style="background-position:{view.x}px {view.y}px; background-size:{40 * view.scale}px {40 * view.scale}px"
+	>
+		<div class="welt" style="transform: translate({view.x}px, {view.y}px) scale({view.scale})">
+			<svg class="linien" aria-hidden="true">
+				{#each sichtbar as n (n.id)}
+					{#if n.parent_id != null && byId.get(n.parent_id)}
+						<path d={pfad(byId.get(n.parent_id), n)} />
+					{/if}
+				{/each}
+			</svg>
+			{#each sichtbar as n (n.id)}
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div
+					class={['knoten look', `f-${n.shape ?? 'rund'}`, {
+						mitte: n.parent_id == null,
+						gewaehlt: selectedId === n.id,
+						treffer: trefferIds.has(n.id),
+						ziel: zielId === n.id
+					}]}
+					data-id={n.id}
+					title={n.updated_by_name ? `Zuletzt geändert von ${n.updated_by_name}` : undefined}
+					style="left:{n.x}px; top:{n.y}px; --farbe:{n.color}; --g:{groesse[n.size] ?? 1}"
+					onpointerdown={(e) => knotenDown(e, n)}
+					ondblclick={(e) => { e.stopPropagation(); if (editingId !== n.id) bearbeiten(n); }}
+				>
+					{#if editingId === n.id}
+						<textarea
+							id="knoten-edit"
+							bind:value={editText}
+							maxlength="300"
+							rows="2"
+							onpointerdown={(e) => e.stopPropagation()}
+							ondblclick={(e) => e.stopPropagation()}
+							onkeydown={(e) => {
+								e.stopPropagation();
+								if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fertig(); }
+								if (e.key === 'Escape') fertig(false);
+							}}
+							onblur={() => fertig()}
+						></textarea>
+					{:else}
+						{#if n.icon}<span class="symbol">{n.icon}</span>{/if}<span class="txt">{n.text}</span>
+					{/if}
+					{#if istZu(n) && hatKinder(n)}
+						<button
+							class="zu"
+							title="Aufklappen"
+							onpointerdown={(e) => e.stopPropagation()}
+							ondblclick={(e) => e.stopPropagation()}
+							onclick={(e) => { e.stopPropagation(); umklappen(n); }}
+						>+{nachfahren(n.id).length - 1}</button>
+					{/if}
+					{#if zielId === n.id}<span class="ziel-hinweis">🪢 hier anhängen</span>{/if}
+				</div>
+			{/each}
+		</div>
+
+		{#if meldung}<div class={['meldung', meldung.art]} role="status">{meldung.art === 'fehler' ? '⚠️ ' : ''}{meldung.text}</div>{/if}
+		{#if hilfeOffen}
+			<div class="hilfe-tafel pergament" onpointerdown={(e) => e.stopPropagation()}>
+				<button class="leise schliessen" onclick={() => (hilfeOffen = false)} aria-label="Hilfe schließen">✖</button>
+				<h3>❔ So geht's</h3>
+				<ul>
+					<li><b>Doppelklick</b> auf eine Idee: Text ändern. Auf den Hintergrund: neue Idee.</li>
+					<li><b>Ziehen</b>: Idee samt Ast verschieben. Auf eine andere Idee <b>fallen lassen</b>: dort anhängen.</li>
+					<li><kbd>Tab</kbd> Unteridee · <kbd>Strg</kbd>+<kbd>Enter</kbd> Nachbaridee · <kbd>Enter</kbd>/<kbd>F2</kbd> Text · <kbd>Entf</kbd> löschen</li>
+					<li><kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig · <kbd>Strg</kbd>+<kbd>Y</kbd> wiederholen</li>
+					<li><kbd>Strg</kbd>+<kbd>C</kbd> / <kbd>V</kbd> kopieren / einfügen · <kbd>Strg</kbd>+<kbd>D</kbd> duplizieren</li>
+					<li><b>Tipp:</b> Lass dir von ChatGPT oder Claude eine Stichpunkt-Liste schreiben, kopiere sie und drück hier <kbd>Strg</kbd>+<kbd>V</kbd>. Daraus werden Ideen samt Unterideen.</li>
+					<li><kbd>Pfeiltasten</kbd> von Idee zu Idee · <kbd>Leertaste</kbd> Ast ein-/ausklappen · <kbd>Strg</kbd>+<kbd>F</kbd> suchen</li>
+					<li><b>Mausrad</b> zoomen · 🧭 zur Mitte · 🔭 alles zeigen · 🧹 ordentlich anordnen</li>
+				</ul>
+			</div>
+		{/if}
+		<div class="hilfe">Doppelklick = neue Idee / Text ändern · Strg+Z = rückgängig · ❔ = alle Kniffe</div>
+	</div>
 </div>
 
 <style>
-	.werkzeug { margin-bottom: .6rem; height: 2.6rem; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
-	.rechts { margin-left: auto; gap: .4rem; }
-	.farben { display: inline-flex; gap: .25rem; }
-	.farbe {
-		width: 24px; height: 24px; padding: 0; border-radius: 50%;
-		border: 2px solid var(--tinte-blass); box-shadow: none;
+	.editor { position: relative; }
+	.werkzeug { margin-bottom: .45rem; gap: .3rem; flex-wrap: wrap; align-items: center; }
+	.werkzeug :global(button.klein) { padding: .3em .65em; }
+	/* Knöpfe nie quetschen; die Leisten brechen lieber um. Inhalt ändert sich bei Auswahl nicht, die Karte springt also nicht. */
+	.werkzeug > *, .rechts > * { flex-shrink: 0; white-space: nowrap; }
+	.klapp-knopf { min-width: 8.2em; }
+	.suche small { min-width: 2.6em; }
+	.werkzeug button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+	.trenner { width: 2px; align-self: stretch; margin: .2rem .15rem; background: var(--pergament-rand); border-radius: 2px; }
+	.rechts { margin-left: auto; gap: .35rem; align-items: center; }
+	.zoom { min-width: 3.2em; text-align: center; color: var(--tinte-blass); }
+	.suche { display: inline-flex; align-items: center; gap: .3rem; }
+	.suche input { width: 11rem; padding: .25em .5em; }
+	.punkt { display: inline-block; width: .9em; height: .9em; border-radius: 50%; border: 1.5px solid var(--tinte); vertical-align: -.1em; }
+
+	/* Aufklapp-Menüs */
+	.aufklapp { position: relative; display: inline-block; }
+	.menue {
+		position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+		background: var(--pergament-hell, #fbf3df);
+		border: 2.5px solid #5a3d22; border-radius: 10px;
+		box-shadow: 4px 5px 0 rgba(90, 61, 34, .45);
+		padding: .5rem;
+		animation: auftauchen .18s ease-out;
 	}
+	.menue.formen { display: grid; grid-template-columns: repeat(4, 5.6rem); gap: .35rem; }
+	.menue.farben { display: grid; grid-template-columns: repeat(6, 28px); gap: .4rem; align-items: center; }
+	.menue.symbole { display: grid; grid-template-columns: repeat(5, 2.5rem); gap: .25rem; }
+	.menue.liste { display: flex; flex-direction: column; gap: .25rem; min-width: 9rem; }
+	.wahl {
+		background: transparent; color: var(--tinte); box-shadow: none; border: 2px solid transparent;
+		border-radius: 8px; padding: .35rem .2rem; font-family: var(--schrift); font-size: 1.15rem;
+		display: flex; flex-direction: column; align-items: center; gap: .35rem;
+	}
+	.wahl:hover { background: rgba(255, 211, 77, .35); transform: none; }
+	.wahl.an { border-color: var(--siegel); background: rgba(255, 211, 77, .25); }
+	.wahl small { font-size: .7rem; }
+	.wahl.zeile { flex-direction: row; justify-content: flex-start; gap: .6rem; font-size: 1rem; }
+	.farbe { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--tinte-blass); box-shadow: none; }
 	.farbe.an { outline: 3px solid var(--siegel); outline-offset: 1px; }
+	.eigene { grid-column: span 6; display: flex; align-items: center; gap: .4rem; font-size: .9rem; cursor: pointer; }
+	.eigene input { width: 3rem; height: 1.8rem; padding: 0; border: none; background: none; cursor: pointer; }
+
 	.flaeche {
 		position: relative;
 		height: 68vh; min-height: 420px;
-		overflow: hidden;
+		overflow: clip;
 		border-radius: 10px;
 		border: 3px solid var(--pergament-rand);
 		cursor: grab;
@@ -365,46 +1019,120 @@
 		fill: none; stroke: #5a3d22; stroke-width: 3; stroke-linecap: round;
 		stroke-dasharray: 1 7; /* Tintenpunkte */
 	}
-	.knoten {
-		position: absolute;
-		transform: translate(-50%, -50%);
-		width: max-content;
-		max-width: 220px;
-		padding: .55em .95em;
+	.gleiten .knoten { transition: left .4s ease, top .4s ease, box-shadow .15s, scale .15s; }
+
+	/* ---------- Aussehen der Ideen (gilt auch für die kleinen Muster im Form-Menü) ---------- */
+	.look {
 		background: var(--farbe);
 		border: 2.5px solid #5a3d22;
 		border-radius: 14px 8px 14px 8px;
 		box-shadow: 3px 4px 0 rgba(90, 61, 34, .55);
+		padding: .55em .95em;
+	}
+	.look.f-kasten { border-radius: 3px; }
+	.look.f-pille { border-radius: 999px; padding: .55em 1.3em; }
+	.look.f-oval { border-radius: 50%; padding: 1em 1.5em; }
+	.look.f-klecks { border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%; padding: .9em 1.3em; }
+	.look.f-zettel {
+		border-radius: 2px; border-width: 1px; rotate: -2deg;
+		box-shadow: 2px 6px 8px rgba(90, 61, 34, .45);
+		padding-top: .9em;
+	}
+	.look.f-zettel::before { content: '📌'; position: absolute; top: -.75em; left: 50%; translate: -50% 0; font-size: .9em; }
+	.look.f-rolle {
+		border-radius: 4px; border-width: 2.5px 9px; border-style: solid double;
+		background: linear-gradient(90deg, rgba(90, 61, 34, .25), transparent 14%, transparent 86%, rgba(90, 61, 34, .25)), var(--farbe);
+		padding: .55em 1.2em;
+	}
+	.look.f-text { background: transparent; border-color: transparent; box-shadow: none; font-weight: bold; padding: .3em .5em; }
+	/* Formen mit Ecken: Rand und Füllung als zwei ausgeschnittene Flächen hintereinander */
+	.look.f-raute, .look.f-sechseck, .look.f-wappen {
+		background: transparent; border-color: transparent; box-shadow: none;
+		filter: drop-shadow(3px 4px 0 rgba(90, 61, 34, .55));
+	}
+	.look.f-raute { --form: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); padding: 1.5em 2.3em; }
+	.look.f-sechseck { --form: polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%); padding: .7em 1.7em; }
+	.look.f-wappen { --form: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%); padding: .6em 1.2em 1.8em; }
+	.look.f-raute::before, .look.f-sechseck::before, .look.f-wappen::before,
+	.look.f-raute::after, .look.f-sechseck::after, .look.f-wappen::after {
+		content: ''; position: absolute; z-index: -1; clip-path: var(--form);
+	}
+	.look.f-raute::before, .look.f-sechseck::before, .look.f-wappen::before { inset: -2.5px; background: #5a3d22; }
+	.look.f-raute::after, .look.f-sechseck::after, .look.f-wappen::after { inset: 1.5px; background: var(--farbe); }
+
+	.muster {
+		position: relative; isolation: isolate; display: inline-block;
+		font-size: .62rem; line-height: 1.1; min-width: 3.2rem; text-align: center;
+	}
+
+	.knoten {
+		position: absolute;
+		isolation: isolate;
+		transform: translate(-50%, -50%);
+		width: max-content;
+		max-width: 220px;
 		font-family: var(--schrift);
+		font-size: calc(1em * var(--g, 1));
 		text-align: center;
-		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		cursor: pointer;
-		transition: box-shadow .15s, scale .15s;
+		transition: box-shadow .15s, scale .15s, filter .15s;
 		animation: auftauchen .35s cubic-bezier(.3, 1.6, .6, 1);
 	}
+	.knoten .txt { white-space: pre-wrap; }
+	.knoten .symbol { margin-right: .3em; }
 	.knoten:hover { scale: 1.04; }
 	.knoten.gewaehlt { box-shadow: 0 0 0 4px var(--gold), 3px 4px 0 rgba(90, 61, 34, .55); }
+	.knoten.gewaehlt.f-zettel { box-shadow: 0 0 0 4px var(--gold), 2px 6px 8px rgba(90, 61, 34, .45); }
+	.knoten.gewaehlt.f-text { box-shadow: none; outline: 3px dashed var(--gold); }
+	.knoten.gewaehlt.f-raute, .knoten.gewaehlt.f-sechseck, .knoten.gewaehlt.f-wappen {
+		box-shadow: none;
+		filter: drop-shadow(0 0 3px var(--gold)) drop-shadow(0 0 3px var(--gold)) drop-shadow(3px 4px 0 rgba(90, 61, 34, .55));
+	}
 	.knoten.mitte {
 		font-family: var(--schrift-titel);
-		font-size: 1.35rem;
-		padding: 1em 1.4em;
-		border-radius: 50%;
-		border: 4px double #5a3d22;
+		font-size: calc(1.35rem * var(--g, 1));
 		min-width: 140px;
+	}
+	.knoten.mitte.f-rund { border-radius: 50%; border: 4px double #5a3d22; padding: 1em 1.4em; }
+	.knoten.treffer { animation: leuchten 1.2s ease-in-out infinite alternate; }
+	.knoten.ziel { scale: 1.12; outline: 3px dashed var(--siegel); outline-offset: 5px; }
+	.ziel-hinweis {
+		position: absolute; top: -2.1em; left: 50%; translate: -50% 0; white-space: nowrap;
+		font-size: .75rem; background: var(--siegel); color: white; padding: .1em .6em; border-radius: 999px;
+	}
+	.zu {
+		position: absolute; right: -.9em; bottom: -.7em;
+		min-width: 1.9em; padding: .1em .35em; font-size: .7rem; line-height: 1.3;
+		border-radius: 999px; border: 2px solid #5a3d22;
+		background: var(--gold); color: var(--tinte); box-shadow: 1px 2px 0 rgba(90, 61, 34, .55);
 	}
 	.knoten textarea {
 		width: 190px; border: none; background: rgba(255,255,255,.7);
 		font: inherit; text-align: center; resize: none; padding: .2em;
 	}
-	.fehler {
-		position: absolute; top: .6rem; left: 50%; translate: -50% 0;
+	.meldung {
+		position: absolute; top: .6rem; left: 50%; translate: -50% 0; z-index: 20;
 		background: var(--siegel); color: white; padding: .3em 1em; border-radius: 999px;
+		max-width: 90%; text-align: center;
 	}
+	.meldung.ok { background: #3f6b34; }
 	.hilfe {
 		position: absolute; bottom: .4rem; right: .6rem;
 		font-size: .8rem; color: var(--tinte-blass); background: rgba(250, 240, 215, .85);
 		padding: .15em .6em; border-radius: 6px; pointer-events: none;
 	}
+	.hilfe-tafel {
+		position: absolute; top: .8rem; right: .8rem; z-index: 25; max-width: 30rem;
+		padding: .8rem 1.1rem; cursor: auto; user-select: text; font-size: .92rem;
+	}
+	.hilfe-tafel h3 { margin: 0 0 .3rem; }
+	.hilfe-tafel ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+	.schliessen { position: absolute; top: .3rem; right: .4rem; }
+	kbd {
+		font-family: inherit; font-size: .85em; padding: 0 .35em; border-radius: 4px;
+		border: 1.5px solid #5a3d22; background: #fffaf0; box-shadow: 0 2px 0 #5a3d22;
+	}
 	@keyframes auftauchen { from { scale: .3; opacity: 0; } to { scale: 1; opacity: 1; } }
+	@keyframes leuchten { from { filter: drop-shadow(0 0 0 #ffd34d); } to { filter: drop-shadow(0 0 10px #ffb700) drop-shadow(0 0 4px #ffb700); } }
 </style>

@@ -137,6 +137,13 @@ const migrations = [
 	CREATE INDEX chronik_map ON chronik(map_id, id);
 	CREATE INDEX chronik_dep ON chronik(department_id, id);
 	CREATE INDEX chronik_user ON chronik(user_id);
+	`,
+	// 4: Aussehen der Mindmap-Knoten (Form, Größe, Symbol) und eingeklappte Äste
+	`
+	ALTER TABLE nodes ADD COLUMN shape TEXT NOT NULL DEFAULT 'rund';
+	ALTER TABLE nodes ADD COLUMN size TEXT NOT NULL DEFAULT 'm';
+	ALTER TABLE nodes ADD COLUMN icon TEXT NOT NULL DEFAULT '';
+	ALTER TABLE nodes ADD COLUMN collapsed INTEGER NOT NULL DEFAULT 0;
 	`
 ];
 

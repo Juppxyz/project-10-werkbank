@@ -10,6 +10,12 @@ export function chronikSatz(e, { mitKarte = false } = {}) {
 		case 'umbenannt': return `hat ${zitat(e.alt)} in ${zitat(e.text)} umbenannt${karte}`;
 		case 'verschoben': return `hat ${zitat(e.text)} verschoben${mal}${karte}`;
 		case 'farbe': return `hat ${zitat(e.text)} umgefärbt${mal}${karte}`;
+		case 'aussehen': return `hat das Aussehen von ${zitat(e.text)} geändert${mal}${karte}`;
+		case 'umgehaengt': return `hat ${zitat(e.text)} an ${zitat(e.alt)} gehängt${karte}`;
+		case 'eingefuegt':
+			return `hat ${zitat(e.text)}${e.anzahl > 0 ? ` und ${e.anzahl} weitere ${e.anzahl === 1 ? 'Idee' : 'Ideen'}` : ''} eingefügt${karte}`;
+		case 'wiederhergestellt':
+			return `hat ${zitat(e.text)}${e.anzahl > 0 ? ` und ${e.anzahl} weitere ${e.anzahl === 1 ? 'Idee' : 'Ideen'}` : ''} zurückgeholt${karte}`;
 		case 'geloescht':
 			return `hat ${zitat(e.text)}${e.anzahl > 0 ? ` samt ${e.anzahl} ${e.anzahl === 1 ? 'Unteridee' : 'Unterideen'}` : ''} gelöscht${karte}`;
 		case 'karte_neu': return `hat die Karte ${zitat(e.map_title)} entrollt`;
@@ -19,7 +25,7 @@ export function chronikSatz(e, { mitKarte = false } = {}) {
 }
 
 export const chronikSymbol = {
-	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', geloescht: '🔥', karte_neu: '🗺️', karte_geloescht: '🔥'
+	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', aussehen: '🔷', umgehaengt: '🪢', eingefuegt: '📋', wiederhergestellt: '↩️', geloescht: '🔥', karte_neu: '🗺️', karte_geloescht: '🔥'
 };
 
 /** „gerade eben", „vor 5 Min.", „heute 14:05", „gestern 09:12", „3. Dez., 18:40" */

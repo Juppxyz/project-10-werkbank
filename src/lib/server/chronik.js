@@ -7,12 +7,12 @@ const ZUSAMMENFASSEN_SEK = 120;
 const FELDER = `id, map_id, map_title, user_id, user_name, aktion, node_id, text, alt, anzahl, created_at, updated_at`;
 
 /**
- * @param {{ map: any, user: any, aktion: 'idee_neu'|'umbenannt'|'verschoben'|'farbe'|'geloescht'|'karte_neu'|'karte_geloescht',
+ * @param {{ map: any, user: any, aktion: 'idee_neu'|'umbenannt'|'verschoben'|'farbe'|'aussehen'|'umgehaengt'|'eingefuegt'|'wiederhergestellt'|'geloescht'|'karte_neu'|'karte_geloescht',
  *           nodeId?: number|null, text?: string|null, alt?: string|null, anzahl?: number }} e
  */
 export function eintragen({ map, user, aktion, nodeId = null, text = null, alt = null, anzahl = 1 }) {
 	// Gleiche Aktion derselben Person am selben Knoten kurz zuvor? Dann den Eintrag aktualisieren.
-	if (aktion === 'umbenannt' || aktion === 'verschoben' || aktion === 'farbe') {
+	if (aktion === 'umbenannt' || aktion === 'verschoben' || aktion === 'farbe' || aktion === 'aussehen') {
 		const letzter = db
 			.prepare(
 				`SELECT * FROM chronik WHERE map_id = ? ORDER BY id DESC LIMIT 1`
