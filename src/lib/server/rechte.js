@@ -1,0 +1,30 @@
+// Wer darf was? Zentral an einer Stelle, damit man es später leicht verschärfen kann.
+import { error } from '@sveltejs/kit';
+import { db } from './db.js';
+
+export function getDepartment(slug) {
+	const d = db.prepare('SELECT * FROM departments WHERE slug = ?').get(slug);
+	if (!d) error(404, 'Diese Abteilung gibt es nicht.');
+	return d;
+}
+
+export function isMember(user, departmentId) {
+	return !!db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND department_id = ?').get(user.id, departmentId);
+}
+
+/** Darf der Nutzer in dieser Abteilung Dinge ändern? Allgemein: alle. Sonst: Mitglieder und Admins. */
+export function canEditDepartment(user, department) {
+	if (!user) return false;
+	if (user.role === 'admin' || department.is_general) return true;
+	return isMember(user, department.id);
+}
+
+export function requireEditDepartment(user, department) {
+	if (!canEditDepartment(user, department)) error(403, `Tritt erst der Abteilung „${department.name}" bei.`);
+}
+
+/** Mindmap bearbeiten: gemeinsame wie Abteilung, persönliche nur der Besitzer. */
+export function canEditMap(user, map, department) {
+	if (map.owner_id) return map.owner_id === user.id;
+	return canEditDepartment(user, department);
+}

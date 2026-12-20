@@ -1,0 +1,47 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { db } from '#lib/server/db.js';
+import { getDepartment, canEditDepartment } from '#lib/server/rechte.js';
+
+export function load({ params }) {
+	const department = getDepartment(params.slug);
+	const maps = db
+		.prepare(
+			`SELECT m.*, u.name AS owner_name, u.avatar_url AS owner_avatar, u.color AS owner_color,
+			        (SELECT COUNT(*) FROM nodes n WHERE n.map_id = m.id) AS anzahl
+			 FROM maps m LEFT JOIN users u ON u.id = m.owner_id
+			 WHERE m.department_id = ? ORDER BY m.owner_id IS NOT NULL, m.updated_at DESC`
+		)
+		.all(department.id);
+	return { maps };
+}
+
+export const actions = {
+	anlegen: async ({ request, params, locals }) => {
+		const department = getDepartment(params.slug);
+		const form = await request.formData();
+		const title = String(form.get('title') || '').trim().slice(0, 100);
+		const persoenlich = form.get('art') === 'persoenlich';
+		if (!title) return fail(400, { fehler: 'Gib der Karte einen Namen.' });
+		// Gemeinsame Karten nur für Mitglieder, persönliche darf jeder anlegen.
+		if (!persoenlich && !canEditDepartment(locals.user, department)) return fail(403, { fehler: 'Tritt erst bei.' });
+
+		const id = db.transaction(() => {
+			const mapId = Number(
+				db.prepare('INSERT INTO maps (department_id, title, owner_id, created_by) VALUES (?, ?, ?, ?)')
+					.run(department.id, title, persoenlich ? locals.user.id : null, locals.user.id).lastInsertRowid
+			);
+			db.prepare('INSERT INTO nodes (map_id, text, color, updated_by) VALUES (?, ?, ?, ?)').run(mapId, title, department.color, locals.user.id);
+			return mapId;
+		})();
+		redirect(303, `/a/${department.slug}/karte/${id}`);
+	},
+	loeschen: async ({ request, params, locals }) => {
+		const department = getDepartment(params.slug);
+		const id = Number((await request.formData()).get('id'));
+		const map = db.prepare('SELECT * FROM maps WHERE id = ? AND department_id = ?').get(id, department.id);
+		if (!map) return fail(404);
+		const darf = locals.user.role === 'admin' || map.owner_id === locals.user.id || (!map.owner_id && map.created_by === locals.user.id);
+		if (!darf) return fail(403, { fehler: 'Nur wer die Karte angelegt hat (oder der Admin), darf sie löschen.' });
+		db.prepare('DELETE FROM maps WHERE id = ?').run(id);
+	}
+};

@@ -1,0 +1,92 @@
+# ⚒️ Werkbank
+
+Die interne Plattform unserer Modpack-Gilde: Mindmaps, Aufgaben-Brett und Abteilungen.
+Anmeldung nur über Discord und nur mit Einladung.
+
+## Was kann sie (Version 0.1)?
+
+- **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
+- **Abteilungen** mit Wappen (z. B. Allgemein, Design, Fantasy, Technik). Jeder kann beitreten und verlassen. „Allgemein“ gehört allen.
+- **Mindmaps** pro Abteilung, entweder *gemeinsam* (alle Mitglieder bearbeiten) oder *persönlich* (nur du bearbeitest, alle lesen). Änderungen der anderen erscheinen nach ein paar Sekunden von selbst.
+- **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
+- **Gefährten-Seite** mit allen Mitgliedern.
+- **Admin-Bereich („Thronsaal“)**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute entfernen.
+
+### Wer darf was?
+
+| | Ansehen | Bearbeiten |
+|---|---|---|
+| Allgemein | alle | alle |
+| andere Abteilung | alle | Mitglieder der Abteilung + Admin |
+| persönliche Mindmap | alle | nur Besitzer |
+| Thronsaal | Admin | Admin |
+
+Die Regeln stehen an einer Stelle: `src/lib/server/rechte.js`.
+
+---
+
+## Auf dem Hetzner-Server einrichten
+
+Voraussetzung: Docker und Docker Compose sind installiert, und eine Subdomain (z. B. `werkbank.jupp.xyz`) zeigt per DNS-A-Record auf den Server.
+
+### 1. Discord-App anlegen (5 Minuten)
+
+1. <https://discord.com/developers/applications> öffnen, **New Application**, Name z. B. „Werkbank“.
+2. Links **OAuth2** öffnen.
+3. **Client ID** kopieren, **Reset Secret** klicken und das **Client Secret** kopieren.
+4. Unter **Redirects** eintragen: `https://werkbank.jupp.xyz/auth/discord/callback` (deine echte Subdomain) und speichern.
+
+### 2. Eigene Discord-ID herausfinden
+
+In Discord: Einstellungen > Erweitert > **Entwicklermodus** an. Dann Rechtsklick auf deinen Namen > **User-ID kopieren**.
+
+### 3. Starten
+
+```bash
+git clone <repo-url> werkbank
+cd werkbank
+cp .env.example .env
+nano .env            # ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ADMIN_DISCORD_IDS eintragen
+nano Caddyfile       # Subdomain eintragen
+docker compose up -d --build
+```
+
+Fertig. Unter `https://werkbank.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Thronsaal** Einladungen erstellen und per Discord verschicken.
+
+> Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen.
+
+### Updates einspielen
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+### Sicherung
+
+Alle Daten liegen in **einer Datei**: `data/werkbank.db`. Zum Sichern:
+
+```bash
+docker compose exec werkbank node -e "require('better-sqlite3')('/data/werkbank.db').backup('/data/backup.db')"
+```
+
+und `data/backup.db` irgendwo hin kopieren (oder einfach den ganzen `data`-Ordner bei gestopptem Container).
+
+---
+
+## Lokal ausprobieren (zum Weiterbauen)
+
+Voraussetzung: [Node.js](https://nodejs.org) 22 oder neuer.
+
+```bash
+npm install
+DEV_LOGIN=true npm run dev
+```
+
+Dann <http://localhost:5173> öffnen. Mit `DEV_LOGIN=true` gibt es auf der Login-Seite ein Namensfeld, man braucht also kein Discord. Die erste Person wird Admin. **Auf dem Server nie einschalten.**
+
+Unter Windows (PowerShell): `$env:DEV_LOGIN="true"; npm run dev`
+
+## Mit KI weiterbauen
+
+In `CLAUDE.md` steht eine Kurzanleitung für Claude/ChatGPT: wo was liegt und welche Regeln gelten. Gib sie deiner KI am Anfang mit.

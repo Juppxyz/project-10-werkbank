@@ -1,0 +1,30 @@
+services:
+  werkbank:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+    volumes:
+      - ./data:/data
+    # Nur lokal erreichbar; nach außen geht es über Caddy (HTTPS)
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # Caddy holt automatisch ein HTTPS-Zertifikat. Weglassen, wenn auf dem Server schon
+  # ein Reverse Proxy (nginx, Traefik, ...) läuft, und dort auf 127.0.0.1:3000 zeigen.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - werkbank
+
+volumes:
+  caddy_data:

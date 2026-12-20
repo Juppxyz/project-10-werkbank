@@ -1,0 +1,102 @@
+// Datenbank: eine einzige SQLite-Datei. Einfach zu sichern (Datei kopieren).
+import Database from 'better-sqlite3';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const dir = process.env.DATA_DIR || './data';
+mkdirSync(dir, { recursive: true });
+
+export const db = new Database(join(dir, 'werkbank.db'));
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+
+// Schema. Neue Tabellen/Spalten einfach unten als weitere Migration anhängen.
+const migrations = [
+	`
+	CREATE TABLE users (
+		id INTEGER PRIMARY KEY,
+		discord_id TEXT UNIQUE,
+		name TEXT NOT NULL,
+		avatar_url TEXT,
+		color TEXT NOT NULL DEFAULT '#ff8a5b',
+		role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member','admin')),
+		created_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE TABLE sessions (
+		token_hash TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		expires_at INTEGER NOT NULL
+	);
+	CREATE TABLE invites (
+		code TEXT PRIMARY KEY,
+		note TEXT,
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		expires_at INTEGER NOT NULL,
+		used_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		used_at INTEGER
+	);
+	CREATE TABLE departments (
+		id INTEGER PRIMARY KEY,
+		slug TEXT UNIQUE NOT NULL,
+		name TEXT NOT NULL,
+		emoji TEXT NOT NULL DEFAULT '📦',
+		color TEXT NOT NULL DEFAULT '#7ec8e3',
+		description TEXT NOT NULL DEFAULT '',
+		is_general INTEGER NOT NULL DEFAULT 0,
+		sort INTEGER NOT NULL DEFAULT 100
+	);
+	CREATE TABLE memberships (
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		PRIMARY KEY (user_id, department_id)
+	);
+	-- Mindmaps: owner_id NULL = gemeinsam (alle dürfen bearbeiten), sonst persönlich (nur Besitzer bearbeitet, alle sehen)
+	CREATE TABLE maps (
+		id INTEGER PRIMARY KEY,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		owner_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE TABLE nodes (
+		id INTEGER PRIMARY KEY,
+		map_id INTEGER NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+		parent_id INTEGER REFERENCES nodes(id) ON DELETE CASCADE,
+		text TEXT NOT NULL,
+		x REAL NOT NULL DEFAULT 0,
+		y REAL NOT NULL DEFAULT 0,
+		color TEXT NOT NULL DEFAULT '#ffffff',
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+	);
+	CREATE TABLE tasks (
+		id INTEGER PRIMARY KEY,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'offen' CHECK (status IN ('offen','arbeit','fertig')),
+		assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	INSERT INTO departments (slug, name, emoji, color, description, is_general, sort) VALUES
+		('allgemein', 'Allgemein', '🏰', '#ffd34d', 'Alles, was alle angeht.', 1, 0),
+		('design', 'Design', '🎨', '#ff8fb1', 'Texturen, Logos, Look & Feel.', 0, 10),
+		('fantasy', 'Fantasy', '🧙', '#b18cff', 'Magie, Kreaturen, Dungeons.', 0, 20),
+		('technik', 'Technik', '⚙️', '#6fd3c4', 'Maschinen, Zahnräder, Energie.', 0, 30);
+	INSERT INTO maps (department_id, title) SELECT id, 'Ideen-Sammlung' FROM departments;
+	INSERT INTO nodes (map_id, text, color) SELECT m.id, d.emoji || ' ' || d.name, d.color FROM maps m JOIN departments d ON d.id = m.department_id;
+	`
+];
+
+db.exec('CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT)');
+const current = Number(db.prepare("SELECT value FROM _meta WHERE key='version'").get()?.value ?? 0);
+for (let i = current; i < migrations.length; i++) {
+	db.transaction(() => {
+		db.exec(migrations[i]);
+		db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('version', ?)").run(String(i + 1));
+	})();
+}

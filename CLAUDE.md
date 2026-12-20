@@ -1,0 +1,34 @@
+# Anleitung für KI-Assistenten (Claude, ChatGPT, ...)
+
+Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die daran bauen, sind **keine Entwickler**. Erkläre Änderungen in einfachem Deutsch und halte sie klein.
+
+## Technik
+
+- **SvelteKit 3** mit **Svelte 5** (Runes: `$state`, `$derived`, `$props`), plain JavaScript, kein TypeScript.
+- SvelteKit 3 Besonderheiten: Imports aus `src/lib` mit `#lib/...` und **mit Dateiendung** (z. B. `import { db } from '#lib/server/db.js'`). `$lib` gibt es nicht mehr. Config steht in `vite.config.js` (kein `svelte.config.js`).
+- CSS-Klassen bedingt: `class={['a', { b: bedingung }]}` statt `class:b=`.
+- **SQLite** über `better-sqlite3` (synchron). Eine Datei: `data/werkbank.db`.
+- Läuft per Docker (`Dockerfile`, `docker-compose.yml`) mit `@sveltejs/adapter-node`.
+
+## Wo liegt was?
+
+| Datei/Ordner | Inhalt |
+|---|---|
+| `src/lib/server/db.js` | Datenbank und Schema. **Neue Tabellen/Spalten nur als neuen Eintrag ans Ende von `migrations` anhängen**, nie alte Einträge ändern. |
+| `src/lib/server/auth.js` | Sitzungen, Einladungen, Rate-Limit |
+| `src/lib/server/rechte.js` | Wer darf was. Jede Änderung von Daten muss hier prüfen. |
+| `src/hooks.server.js` | Login-Pflicht für alle Seiten, Admin-Schutz, Sicherheits-Header |
+| `src/routes/auth/` | Discord-Login (und Dev-Login, nur mit `DEV_LOGIN=true`) |
+| `src/routes/api/` | JSON-Schnittstellen für Mindmap und Aufgaben |
+| `src/routes/a/[slug]/` | Seite einer Abteilung (Mindmaps, Aufgaben) |
+| `src/routes/admin/` | Thronsaal (nur Admin) |
+| `src/lib/components/` | Mindmap, Board (Kanban), Wappen, Avatar |
+| `src/app.css` | Fantasy-Design: Farben, Pergament, Knöpfe, Banner |
+
+## Regeln
+
+1. **Sicherheit:** Jede Aktion, die Daten ändert, prüft im Server-Code die Rechte (`rechte.js`). Nie nur im Browser prüfen. Texte von Nutzern nie mit `{@html}` ausgeben.
+2. **Design:** verspielt, Fantasy (Pergament, Wappen, Wachssiegel, Holz). Vorhandene Klassen nutzen: `.pergament`, `.banner`, `.reihe`, `.raster`, `.blass`; Knöpfe: `button` (Siegel-rot), `.gold`, `.holz`, `.klein`, `.leise`. Farben als CSS-Variablen in `app.css`.
+3. **Sprache:** Oberfläche und Code-Kommentare auf Deutsch.
+4. **Klein bleiben:** kein Framework-Wechsel, keine großen neuen Abhängigkeiten ohne Rückfrage.
+5. **Testen:** `DEV_LOGIN=true npm run dev`, dann im Browser ausprobieren. `npm run build` muss ohne Fehler durchlaufen.

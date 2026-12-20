@@ -1,0 +1,5 @@
+# Subdomain hier eintragen (DNS A-Record muss auf den Hetzner-Server zeigen)
+werkbank.jupp.xyz {
+	encode gzip
+	reverse_proxy werkbank:3000
+}

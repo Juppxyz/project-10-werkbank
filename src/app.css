@@ -1,0 +1,153 @@
+/* ==== Werkbank: Fantasy-Look (Pergament, Holz, Wachssiegel) ==== */
+:root {
+	--holz-dunkel: #3b2414;
+	--holz: #6b4226;
+	--holz-hell: #8b5a33;
+	--pergament: #f3e2bd;
+	--pergament-hell: #faf0d7;
+	--pergament-rand: #c9a66b;
+	--tinte: #2e1f14;
+	--tinte-blass: #6d5640;
+	--siegel: #a4262c;
+	--siegel-hell: #c8393f;
+	--gold: #d4a437;
+	--gold-hell: #f3cf6a;
+	--smaragd: #2f7d4f;
+	--saphir: #2c5d8f;
+	--schrift-titel: 'MedievalSharp', 'Palatino Linotype', serif;
+	--schrift: 'Alegreya', Georgia, serif;
+	--radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+	font-family: var(--schrift);
+	font-size: 18px;
+	color: var(--tinte);
+	/* Holztisch */
+	background-color: var(--holz);
+	background-image:
+		repeating-linear-gradient(90deg, rgba(0,0,0,.07) 0 2px, transparent 2px 140px),
+		repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 7px),
+		repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 3px, transparent 3px 23px),
+		radial-gradient(ellipse at 30% 20%, var(--holz-hell), var(--holz) 55%, var(--holz-dunkel));
+	background-attachment: fixed;
+}
+
+h1, h2, h3, .titel {
+	font-family: var(--schrift-titel);
+	font-weight: normal;
+	letter-spacing: .02em;
+	margin: 0 0 .5em;
+}
+h1 { font-size: 2.1rem; }
+h2 { font-size: 1.5rem; }
+
+a { color: var(--saphir); }
+
+/* Pergament-Karte */
+.pergament {
+	position: relative;
+	background:
+		radial-gradient(ellipse at center, var(--pergament-hell) 0%, var(--pergament) 65%, #e6cc96 100%);
+	border-radius: var(--radius);
+	padding: 1.25rem 1.5rem;
+	box-shadow:
+		0 0 0 2px var(--pergament-rand),
+		inset 0 0 30px rgba(140, 95, 40, .35),
+		0 8px 18px rgba(0,0,0,.45);
+}
+.pergament::after {
+	/* leichte Flecken */
+	content: '';
+	position: absolute; inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 85% 15%, rgba(160,110,50,.07) 0 40px, transparent 60px),
+		radial-gradient(circle at 10% 90%, rgba(160,110,50,.06) 0 50px, transparent 90px);
+}
+
+/* Banner-Überschrift */
+.banner {
+	display: inline-block;
+	position: relative;
+	background: linear-gradient(var(--siegel-hell), var(--siegel));
+	color: var(--pergament-hell);
+	font-family: var(--schrift-titel);
+	padding: .35em 1.4em;
+	margin: 0 1em .8em;
+	box-shadow: 0 3px 0 #6e1519, 0 6px 10px rgba(0,0,0,.35);
+	text-shadow: 0 1px 0 #6e1519;
+}
+.banner::before, .banner::after {
+	content: '';
+	position: absolute; top: 6px;
+	border: 1em solid #7e1a1f;
+	z-index: -1;
+}
+.banner::before { left: -1.3em; border-left-color: transparent; }
+.banner::after { right: -1.3em; border-right-color: transparent; }
+
+/* Knöpfe: Wachssiegel und Holz */
+button, .knopf {
+	font-family: var(--schrift-titel);
+	font-size: 1rem;
+	cursor: pointer;
+	border: none;
+	border-radius: 999px;
+	padding: .5em 1.2em;
+	color: var(--pergament-hell);
+	background: radial-gradient(circle at 35% 30%, var(--siegel-hell), var(--siegel) 60%, #7a1a1f);
+	box-shadow: 0 3px 0 #5c1216, 0 5px 8px rgba(0,0,0,.3), inset 0 0 0 2px rgba(255,255,255,.12);
+	text-decoration: none;
+	display: inline-flex; align-items: center; gap: .4em;
+	transition: transform .1s, box-shadow .1s, filter .2s;
+}
+button:hover, .knopf:hover { filter: brightness(1.1); transform: translateY(-1px) rotate(-1deg); }
+button:active, .knopf:active { transform: translateY(2px); box-shadow: 0 1px 0 #5c1216; }
+button.holz, .knopf.holz {
+	background: linear-gradient(var(--holz-hell), var(--holz));
+	box-shadow: 0 3px 0 var(--holz-dunkel), 0 5px 8px rgba(0,0,0,.3);
+}
+button.gold, .knopf.gold {
+	color: var(--tinte);
+	background: radial-gradient(circle at 35% 30%, var(--gold-hell), var(--gold) 70%);
+	box-shadow: 0 3px 0 #8a6a1c, 0 5px 8px rgba(0,0,0,.3);
+}
+button.klein, .knopf.klein { font-size: .85rem; padding: .3em .8em; }
+button.leise {
+	background: transparent; color: var(--tinte-blass); box-shadow: none; padding: .2em .5em;
+}
+button.leise:hover { color: var(--siegel); transform: none; }
+
+input, textarea, select {
+	font-family: var(--schrift);
+	font-size: 1rem;
+	color: var(--tinte);
+	background: rgba(255, 250, 235, .8);
+	border: 2px solid var(--pergament-rand);
+	border-radius: 8px;
+	padding: .45em .7em;
+}
+input:focus, textarea:focus, select:focus { outline: 3px solid var(--gold); outline-offset: 1px; }
+
+.reihe { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.blass { color: var(--tinte-blass); }
+.raster { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+.avatar {
+	width: 34px; height: 34px; border-radius: 50%;
+	border: 2px solid var(--gold);
+	object-fit: cover;
+	background: var(--pergament);
+	display: inline-grid; place-items: center;
+	font-family: var(--schrift-titel); font-size: .9rem;
+	flex-shrink: 0;
+}
+
+@keyframes wackeln { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-4deg) } 75% { transform: rotate(4deg) } }
+@keyframes schweben { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
