@@ -3,6 +3,7 @@ import { json, error } from '@sveltejs/kit';
 import { leseJson } from '#lib/server/json.js';
 import { db, detachNodes } from '#lib/server/db.js';
 import { canEditMap } from '#lib/server/rechte.js';
+import { eintragen, chronikDerKarte } from '#lib/server/chronik.js';
 
 function loadMap(id) {
 	const map = db.prepare('SELECT * FROM maps WHERE id = ?').get(Number(id));
@@ -25,7 +26,7 @@ const text = (v) => String(v ?? '').trim().slice(0, 300) || '…';
 
 export function GET({ params, locals }) {
 	const { map, department } = loadMap(params.id);
-	return json({ map, nodes: nodesOf(map.id), canEdit: canEditMap(locals.user, map, department) });
+	return json({ map, nodes: nodesOf(map.id), chronik: chronikDerKarte(map.id), canEdit: canEditMap(locals.user, map, department) });
 }
 
 export async function POST({ params, request, locals }) {
@@ -33,6 +34,7 @@ export async function POST({ params, request, locals }) {
 	if (!canEditMap(locals.user, map, department)) error(403, 'Diese Karte darfst du nicht bearbeiten.');
 	const b = await leseJson(request);
 	const uid = locals.user.id;
+	const log = (e) => eintragen({ map, user: locals.user, ...e });
 	const own = (id) => {
 		const n = db.prepare('SELECT * FROM nodes WHERE id = ? AND map_id = ?').get(Number(id), map.id);
 		if (!n) error(404, 'Knoten nicht gefunden');
@@ -58,16 +60,21 @@ export async function POST({ params, request, locals }) {
 			.prepare('INSERT INTO nodes (map_id, parent_id, text, x, y, color, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
 			.run(map.id, parent.id, text(b.text), num(b.x), num(b.y), color(b.color ?? '#ffffff'), uid);
 		result = { id: Number(res.lastInsertRowid) };
+		log({ aktion: 'idee_neu', nodeId: result.id, text: text(b.text) });
 	} else if (b.op === 'update') {
 		const n = own(b.id);
+		const neu = {
+			text: 'text' in b ? text(b.text) : n.text,
+			x: 'x' in b ? num(b.x) : n.x,
+			y: 'y' in b ? num(b.y) : n.y,
+			color: 'color' in b ? color(b.color) : n.color
+		};
 		db.prepare('UPDATE nodes SET text = ?, x = ?, y = ?, color = ?, updated_at = unixepoch(), updated_by = ? WHERE id = ?').run(
-			'text' in b ? text(b.text) : n.text,
-			'x' in b ? num(b.x) : n.x,
-			'y' in b ? num(b.y) : n.y,
-			'color' in b ? color(b.color) : n.color,
-			uid,
-			n.id
+			neu.text, neu.x, neu.y, neu.color, uid, n.id
 		);
+		if (neu.text !== n.text) log({ aktion: 'umbenannt', nodeId: n.id, text: neu.text, alt: n.text });
+		if (neu.color !== n.color) log({ aktion: 'farbe', nodeId: n.id, text: neu.text });
+		if (neu.x !== n.x || neu.y !== n.y) log({ aktion: 'verschoben', nodeId: n.id, text: neu.text });
 	} else if (b.op === 'move') {
 		// mehrere Knoten auf einmal verschieben (z. B. ein ganzer Ast)
 		const list = Array.isArray(b.nodes) ? b.nodes.slice(0, 2000) : [];
@@ -75,6 +82,9 @@ export async function POST({ params, request, locals }) {
 		db.transaction(() => {
 			for (const n of list) stmt.run(num(n.x), num(n.y), uid, Number(n.id), map.id);
 		})();
+		// Der erste Knoten der Liste ist der, den man gezogen hat (der Rest ist sein Ast)
+		const erster = list.length ? db.prepare('SELECT id, text FROM nodes WHERE id = ? AND map_id = ?').get(Number(list[0].id), map.id) : null;
+		if (erster) log({ aktion: 'verschoben', nodeId: erster.id, text: erster.text });
 	} else if (b.op === 'delete') {
 		const n = own(b.id);
 		if (n.parent_id == null) error(400, 'Die Mitte kann man nicht löschen.');
@@ -91,10 +101,11 @@ export async function POST({ params, request, locals }) {
 			const platz = ids.map(() => '?').join(',');
 			detachNodes(`id IN (${platz})`, ...ids);
 			db.prepare(`DELETE FROM nodes WHERE id IN (${platz})`).run(...ids);
+			log({ aktion: 'geloescht', nodeId: n.id, text: n.text, anzahl: ids.length - 1 });
 		})();
 	} else {
 		error(400, 'Unbekannte Aktion');
 	}
 	db.prepare('UPDATE maps SET updated_at = unixepoch() WHERE id = ?').run(map.id);
-	return json({ ...result, nodes: nodesOf(map.id) });
+	return json({ ...result, nodes: nodesOf(map.id), chronik: chronikDerKarte(map.id) });
 }

@@ -115,6 +115,28 @@ const migrations = [
 	CREATE INDEX memb_dep ON memberships(department_id);
 	CREATE INDEX sessions_user ON sessions(user_id);
 	CREATE INDEX joinreq_dep ON join_requests(department_id);
+	`,
+	// 3: Chronik der Mindmaps (wer hat wann was gemacht). Namen werden mitgespeichert,
+	// damit die Chronik auch nach dem Löschen einer Karte oder Person lesbar bleibt.
+	`
+	CREATE TABLE chronik (
+		id INTEGER PRIMARY KEY,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		map_id INTEGER REFERENCES maps(id) ON DELETE SET NULL,
+		map_title TEXT NOT NULL,
+		user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		user_name TEXT NOT NULL,
+		aktion TEXT NOT NULL,
+		node_id INTEGER,
+		text TEXT,
+		alt TEXT,
+		anzahl INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX chronik_map ON chronik(map_id, id);
+	CREATE INDEX chronik_dep ON chronik(department_id, id);
+	CREATE INDEX chronik_user ON chronik(user_id);
 	`
 ];
 

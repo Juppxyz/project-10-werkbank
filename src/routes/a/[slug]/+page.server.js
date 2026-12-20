@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db, detachNodes } from '#lib/server/db.js';
 import { getDepartment, canEditDepartment } from '#lib/server/rechte.js';
+import { eintragen, chronikDerAbteilung } from '#lib/server/chronik.js';
 
 export function load({ params }) {
 	const department = getDepartment(params.slug);
@@ -12,7 +13,7 @@ export function load({ params }) {
 			 WHERE m.department_id = ? ORDER BY m.owner_id IS NOT NULL, m.updated_at DESC`
 		)
 		.all(department.id);
-	return { maps };
+	return { maps, chronik: chronikDerAbteilung(department.id) };
 }
 
 export const actions = {
@@ -33,6 +34,7 @@ export const actions = {
 					.run(department.id, title, persoenlich ? locals.user.id : null, locals.user.id).lastInsertRowid
 			);
 			db.prepare('INSERT INTO nodes (map_id, text, color, updated_by) VALUES (?, ?, ?, ?)').run(mapId, title, department.color, locals.user.id);
+			eintragen({ map: { id: mapId, department_id: department.id, title }, user: locals.user, aktion: 'karte_neu' });
 			return mapId;
 		})();
 		redirect(303, `/a/${department.slug}/karte/${id}`);
@@ -45,6 +47,7 @@ export const actions = {
 		const darf = locals.user.role === 'admin' || map.owner_id === locals.user.id || (!map.owner_id && map.created_by === locals.user.id);
 		if (!darf) return fail(403, { fehler: 'Nur wer die Karte angelegt hat (oder der Admin), darf sie löschen.' });
 		db.transaction(() => {
+			eintragen({ map, user: locals.user, aktion: 'karte_geloescht' });
 			detachNodes('map_id = ?', id);
 			db.prepare('DELETE FROM maps WHERE id = ?').run(id);
 		})();

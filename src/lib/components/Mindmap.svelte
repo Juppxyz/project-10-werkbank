@@ -10,7 +10,8 @@
 <script>
 	import { onMount, tick } from 'svelte';
 
-	let { mapId, initialNodes, canEdit } = $props();
+	/** onDaten: wird mit jeder Antwort vom Server aufgerufen (z. B. für die Chronik daneben). */
+	let { mapId, initialNodes, canEdit, onDaten = null } = $props();
 
 	const FARBEN = ['#ffffff', '#ffd34d', '#ff8fb1', '#b18cff', '#6fd3c4', '#8fd46a', '#7ec8e3', '#ff9f5b'];
 
@@ -46,6 +47,7 @@
 			// nur übernehmen, wenn sich lokal in der Zwischenzeit nichts geändert hat
 			if (data && stand === vorher && !drag && editingId == null && busy === 0) {
 				nodes = data.nodes;
+				onDaten?.(data);
 				if (selectedId != null && !data.nodes.some((n) => n.id === selectedId)) selectedId = null;
 			}
 		} catch {
@@ -71,6 +73,7 @@
 			if (res.ok) {
 				ergebnis = await res.json();
 				nodes = ergebnis.nodes;
+				onDaten?.(ergebnis);
 			} else {
 				const info = await res.json().catch(() => null);
 				zeigeFehler(info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Speichern fehlgeschlagen'));
@@ -300,6 +303,7 @@
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
 			 class={['knoten', { 'mitte': n.parent_id == null, 'gewaehlt': selectedId === n.id }]}
+				title={n.updated_by_name ? `Zuletzt geändert von ${n.updated_by_name}` : undefined}
 				style="left:{n.x}px; top:{n.y}px; --farbe:{n.color}"
 				onpointerdown={(e) => knotenDown(e, n)}
 				ondblclick={(e) => { e.stopPropagation(); if (editingId !== n.id) bearbeiten(n); }}

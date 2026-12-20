@@ -75,7 +75,8 @@
 <style>
 	.oben { display: flex; gap: 1rem; text-decoration: none; color: inherit; }
 	.oben h2 { margin: .2rem 0; }
-	.abt { transition: transform .2s; }
+	.abt { transition: transform .2s; display: flex; flex-direction: column; }
+	.abt > .leute { margin-top: auto; padding-top: .8rem; }
 	.abt:hover { transform: rotate(-.6deg); }
 	.leute { margin: .8rem 0; min-height: 28px; gap: .25rem; }
 	.klein { font-size: .9rem; margin: 0; }

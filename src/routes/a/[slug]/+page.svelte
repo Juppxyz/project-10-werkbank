@@ -1,6 +1,7 @@
 <script>
 	import { enhance } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import Chronik from '#lib/components/Chronik.svelte';
 	let { data, form } = $props();
 	const d = $derived(data.department);
 	const gemeinsam = $derived(data.maps.filter((m) => !m.owner_id));
@@ -42,6 +43,11 @@
 		</div>
 		{#if form?.fehler}<p class="fehler">{form.fehler}</p>{/if}
 	</form>
+
+	<section class="chronik">
+		<h3>📜 Chronik der Karten</h3>
+		<Chronik eintraege={data.chronik} mitKarte slug={d.slug} leerText="Noch nichts passiert. Leg los!" />
+	</section>
 </div>
 
 {#snippet karte(m)}
@@ -79,4 +85,5 @@
 	.rolle { font-size: 1.8rem; }
 	.neu { margin-top: 1.5rem; border-top: 2px dashed var(--pergament-rand); padding-top: 1rem; }
 	.fehler { color: var(--siegel); }
+	.chronik { margin-top: 1.5rem; border-top: 2px dashed var(--pergament-rand); padding-top: 1rem; max-width: 760px; }
 </style>

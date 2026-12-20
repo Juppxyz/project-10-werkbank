@@ -1,0 +1,37 @@
+// Chronik-Einträge als lesbaren Satz darstellen (Browser und Server).
+
+const zitat = (t) => `„${t ?? '…'}“`;
+
+export function chronikSatz(e, { mitKarte = false } = {}) {
+	const mal = e.anzahl > 1 ? ` (${e.anzahl}×)` : '';
+	const karte = mitKarte && e.aktion !== 'karte_neu' && e.aktion !== 'karte_geloescht' ? ` in ${zitat(e.map_title)}` : '';
+	switch (e.aktion) {
+		case 'idee_neu': return `hat ${zitat(e.text)} hinzugefügt${karte}`;
+		case 'umbenannt': return `hat ${zitat(e.alt)} in ${zitat(e.text)} umbenannt${karte}`;
+		case 'verschoben': return `hat ${zitat(e.text)} verschoben${mal}${karte}`;
+		case 'farbe': return `hat ${zitat(e.text)} umgefärbt${mal}${karte}`;
+		case 'geloescht':
+			return `hat ${zitat(e.text)}${e.anzahl > 0 ? ` samt ${e.anzahl} ${e.anzahl === 1 ? 'Unteridee' : 'Unterideen'}` : ''} gelöscht${karte}`;
+		case 'karte_neu': return `hat die Karte ${zitat(e.map_title)} entrollt`;
+		case 'karte_geloescht': return `hat die Karte ${zitat(e.map_title)} verbrannt`;
+		default: return `hat etwas getan${karte}`;
+	}
+}
+
+export const chronikSymbol = {
+	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', geloescht: '🔥', karte_neu: '🗺️', karte_geloescht: '🔥'
+};
+
+/** „gerade eben", „vor 5 Min.", „heute 14:05", „gestern 09:12", „3. Dez., 18:40" */
+export function wann(sekunden) {
+	const t = new Date(sekunden * 1000);
+	const diff = (Date.now() - t.getTime()) / 1000;
+	if (diff < 60) return 'gerade eben';
+	if (diff < 3600) return `vor ${Math.floor(diff / 60)} Min.`;
+	const uhr = t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+	const heute = new Date();
+	const gestern = new Date(heute.getTime() - 86400000);
+	if (t.toDateString() === heute.toDateString()) return `heute ${uhr}`;
+	if (t.toDateString() === gestern.toDateString()) return `gestern ${uhr}`;
+	return `${t.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}, ${uhr}`;
+}
