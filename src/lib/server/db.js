@@ -144,6 +144,35 @@ const migrations = [
 	ALTER TABLE nodes ADD COLUMN size TEXT NOT NULL DEFAULT 'm';
 	ALTER TABLE nodes ADD COLUMN icon TEXT NOT NULL DEFAULT '';
 	ALTER TABLE nodes ADD COLUMN collapsed INTEGER NOT NULL DEFAULT 0;
+	`,
+	// 5: Knoten-IDs nie wiederverwenden (AUTOINCREMENT). Sonst bekommt eine neue Idee die ID
+	// einer gerade gelöschten, und „Rückgängig“ im Browser trifft die falsche Idee.
+	// Tabelle neu aufbauen; alte Knoten vorher vom Elternteil lösen, damit DROP keine Kaskaden-Kette auslöst.
+	`
+	CREATE TABLE nodes_neu (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		map_id INTEGER NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+		parent_id INTEGER REFERENCES nodes_neu(id) ON DELETE CASCADE,
+		text TEXT NOT NULL,
+		x REAL NOT NULL DEFAULT 0,
+		y REAL NOT NULL DEFAULT 0,
+		color TEXT NOT NULL DEFAULT '#ffffff',
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		shape TEXT NOT NULL DEFAULT 'rund',
+		size TEXT NOT NULL DEFAULT 'm',
+		icon TEXT NOT NULL DEFAULT '',
+		collapsed INTEGER NOT NULL DEFAULT 0
+	);
+	INSERT INTO nodes_neu (id, map_id, parent_id, text, x, y, color, updated_at, updated_by, shape, size, icon, collapsed)
+		SELECT id, map_id, NULL, text, x, y, color, updated_at, updated_by, shape, size, icon, collapsed FROM nodes;
+	UPDATE nodes_neu SET parent_id = (SELECT parent_id FROM nodes WHERE nodes.id = nodes_neu.id);
+	UPDATE nodes SET parent_id = NULL;
+	DROP TABLE nodes;
+	ALTER TABLE nodes_neu RENAME TO nodes;
+	CREATE INDEX nodes_parent ON nodes(parent_id);
+	CREATE INDEX nodes_map ON nodes(map_id);
+	CREATE INDEX nodes_upd ON nodes(updated_by);
 	`
 ];
 

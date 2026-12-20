@@ -5,6 +5,7 @@ import { db, detachNodes } from '#lib/server/db.js';
 import { canEditMap } from '#lib/server/rechte.js';
 import { eintragen, chronikDerKarte } from '#lib/server/chronik.js';
 import { formOk, groesseOk, symbolOk } from '#lib/mindmap.js';
+import { rateLimited } from '#lib/server/auth.js';
 
 function loadMap(id) {
 	const map = db.prepare('SELECT * FROM maps WHERE id = ?').get(Number(id));
@@ -26,6 +27,9 @@ const color = (v) => (/^#[0-9a-fA-F]{6}$/.test(String(v)) ? String(v) : '#ffffff
 const text = (v) => String(v ?? '').trim().slice(0, 300) || '…';
 const MAX_KNOTEN = 2000;
 const MAX_TIEFE = 50;
+// Neue Ideen pro Person und Minute über „einsetzen“ (Einfügen, Duplizieren, Löschen rückgängig).
+// Die Schreib-Bremse in hooks.server.js zählt nur Anfragen, eine Anfrage kann aber 500 Ideen anlegen.
+const MAX_NEUE_PRO_MINUTE = 600;
 
 /** Wie tief hängt ein Knoten? (Mitte = 1) */
 function tiefeVon(id) {
@@ -132,6 +136,8 @@ export async function POST({ params, request, locals }) {
 		if (!list.length) error(400, 'Nichts zum Einfügen.');
 		if (list.length > 500) error(400, 'Das sind zu viele Ideen auf einmal (höchstens 500).');
 		if (anzahlKnoten(map.id) + list.length > MAX_KNOTEN) error(400, 'Die Karte ist voll.');
+		if (rateLimited('knoten:' + uid, MAX_NEUE_PRO_MINUTE, list.length))
+			error(429, 'So viele neue Ideen in so kurzer Zeit? Warte eine Minute und versuch es dann noch mal.');
 		const basisTiefe = tiefeVon(parent.id);
 		const ids = new Map(); // key -> neue id
 		const tiefe = new Map(); // key -> Tiefe im eingefügten Ast

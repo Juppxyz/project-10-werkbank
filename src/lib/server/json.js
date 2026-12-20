@@ -1,9 +1,16 @@
 import { error } from '@sveltejs/kit';
 
-/** JSON aus der Anfrage lesen; kaputtes JSON gibt 400 statt eines Serverfehlers. */
+// Schlüssel, mit denen ein Objekt String()/Number() zum Absturz bringen kann ({"toString": 1}).
+const VERBOTEN = new Set(['toString', 'valueOf', 'toJSON']);
+const pruefen = (key, value) => {
+	if (VERBOTEN.has(key)) throw new Error('verboten');
+	return value;
+};
+
+/** JSON aus der Anfrage lesen; kaputtes oder trickreiches JSON gibt 400 statt eines Serverfehlers. */
 export async function leseJson(request) {
 	try {
-		const body = await request.json();
+		const body = JSON.parse(await request.text(), pruefen);
 		if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
 		return body;
 	} catch {

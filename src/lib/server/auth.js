@@ -86,15 +86,15 @@ export function isBanned(discordId) {
 
 // Einfache Bremse: höchstens `max` Aufrufe pro Schlüssel (z. B. IP oder Person) und Minute.
 const hits = new Map();
-export function rateLimited(key, max = 20) {
+export function rateLimited(key, max = 20, gewicht = 1) {
 	const now = Date.now();
 	const entry = hits.get(key);
 	if (!entry || now - entry.start > 60_000) {
 		if (hits.size > 50_000) aufraeumen(now, true);
-		hits.set(key, { start: now, count: 1 });
-		return false;
+		hits.set(key, { start: now, count: gewicht });
+		return gewicht > max;
 	}
-	entry.count++;
+	entry.count += gewicht;
 	return entry.count > max;
 }
 
