@@ -8,6 +8,7 @@ Anmeldung nur über Discord und nur mit Einladung.
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
 - **Abteilungen** mit Wappen (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
 - **Mindmaps** pro Abteilung, entweder *gemeinsam* (alle Mitglieder bearbeiten) oder *persönlich* (nur du bearbeitest, alle lesen). Änderungen der anderen erscheinen nach ein paar Sekunden von selbst.
+- **Chronik**: Neben jeder Mindmap steht live, wer wann was gemacht hat (Idee angelegt, umbenannt, verschoben, umgefärbt, gelöscht). Auf der Abteilungsseite gibt es die Chronik aller Karten, auch gelöschter.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
 - **Gefährten-Seite** mit allen Mitgliedern.
 - **Admin-Bereich („Thronsaal“)**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute verbannen (kommen auch mit neuer Einladung nicht mehr rein) und begnadigen.
