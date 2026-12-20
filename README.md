@@ -3,12 +3,13 @@
 Die interne Plattform unserer Modpack-Gilde: Mindmaps, Aufgaben-Brett und Abteilungen.
 Anmeldung nur über Discord und nur mit Einladung.
 
-## Was kann sie (Version 0.1)?
+## Was kann sie (Version 0.3)?
 
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
 - **Abteilungen** mit Wappen (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
 - **Mindmaps** pro Abteilung, entweder *gemeinsam* (alle Mitglieder bearbeiten) oder *persönlich* (nur du bearbeitest, alle lesen). Änderungen der anderen erscheinen nach ein paar Sekunden von selbst.
-- **Chronik**: Neben jeder Mindmap steht live, wer wann was gemacht hat (Idee angelegt, umbenannt, verschoben, umgefärbt, gelöscht). Auf der Abteilungsseite gibt es die Chronik aller Karten, auch gelöschter.
+- **Mindmap-Editor**: Doppelklick bearbeitet den Text, Rückgängig/Wiederholen (Strg+Z / Strg+Y), Formen, Farben, Größen und Symbole, Ideen per Ziehen an andere hängen, Äste einklappen, Kopieren/Einfügen (auch eingerückte Listen aus ChatGPT oder Claude), Aufräumen, Suche. Die Hilfe-Tafel in der Karte zeigt alle Tastenkürzel.
+- **Chronik**: Neben jeder Mindmap steht live, wer wann was gemacht hat (Idee angelegt, umbenannt, verschoben, umgefärbt, umgehängt, eingefügt, gelöscht). Auf der Abteilungsseite gibt es die Chronik aller Karten, auch gelöschter.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
 - **Gefährten-Seite** mit allen Mitgliedern.
 - **Admin-Bereich („Thronsaal“)**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute verbannen (kommen auch mit neuer Einladung nicht mehr rein) und begnadigen.
