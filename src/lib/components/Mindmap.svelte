@@ -7,6 +7,7 @@
 	- Tasten: Tab = Unteridee, Strg+Enter = Nachbaridee, Enter/F2 = bearbeiten, Entf = löschen,
 	  Pfeile = Auswahl wandern, Leertaste = Ast ein-/ausklappen, Strg+Z / Strg+Y = rückgängig / wiederholen,
 	  Strg+C / Strg+V = kopieren / einfügen (auch Listen aus ChatGPT oder Claude!), Strg+D = duplizieren
+	- F oder Knopf ⛶ = Vollbild (Browser-Vollbild; wo das nicht geht, füllt die Karte das Fenster)
 -->
 <script>
 	import { onMount, tick } from 'svelte';
@@ -35,6 +36,7 @@
 	let flaeche;
 	let editor;
 	let suchfeld;
+	let vollbild = $state(false); // Mindmap füllt den ganzen Bildschirm
 	let busy = 0; // laufende Speichervorgänge: währenddessen nicht vom Server überschreiben
 	let stand = 0; // zählt eigene Änderungen; veraltete Antworten vom Server werden verworfen
 
@@ -117,8 +119,41 @@
 		const r = flaeche.getBoundingClientRect();
 		view = { x: r.width / 2 - (root?.x ?? 0), y: r.height / 2 - (root?.y ?? 0), scale: 1 };
 		const timer = setInterval(aktualisieren, 4000);
-		return () => clearInterval(timer);
+		// Ändert sich die Größe der Fläche (Vollbild, Fenster, Chronik auf/zu), bleibt der Punkt in der Mitte stehen.
+		let groesseVorher = { w: r.width, h: r.height };
+		const beobachter = new ResizeObserver(() => {
+			const jetzt = flaeche.getBoundingClientRect();
+			view = { ...view, x: view.x + (jetzt.width - groesseVorher.w) / 2, y: view.y + (jetzt.height - groesseVorher.h) / 2 };
+			groesseVorher = { w: jetzt.width, h: jetzt.height };
+		});
+		beobachter.observe(flaeche);
+		// Vollbild per Esc oder Browser beendet? Dann Zustand angleichen.
+		const vollbildGeaendert = () => (vollbild = document.fullscreenElement === editor);
+		document.addEventListener('fullscreenchange', vollbildGeaendert);
+		return () => {
+			clearInterval(timer);
+			beobachter.disconnect();
+			document.removeEventListener('fullscreenchange', vollbildGeaendert);
+			if (document.fullscreenElement === editor) document.exitFullscreen?.().catch(() => {});
+		};
 	});
+
+	// ---------- Vollbild ----------
+	async function vollbildUmschalten() {
+		offen = null;
+		if (document.fullscreenElement === editor) return document.exitFullscreen().catch(() => {});
+		if (!vollbild && editor.requestFullscreen) {
+			try {
+				await editor.requestFullscreen({ navigationUI: 'hide' });
+				flaeche.focus({ preventScroll: true });
+				return; // der Rest passiert in „fullscreenchange"
+			} catch {
+				/* Browser erlaubt kein echtes Vollbild (z. B. iPhone): dann wenigstens das ganze Fenster füllen */
+			}
+		}
+		vollbild = !vollbild;
+		flaeche.focus({ preventScroll: true });
+	}
 
 	async function aktualisieren(erzwingen = false) {
 		if (!erzwingen && (drag || editingId != null || busy > 0 || document.hidden)) return;
@@ -712,7 +747,11 @@
 		else if (e.key === 'ArrowRight') { e.preventDefault(); wandern(1, 0); }
 		else if (e.key === 'ArrowUp') { e.preventDefault(); wandern(0, -1); }
 		else if (e.key === 'ArrowDown') { e.preventDefault(); wandern(0, 1); }
-		else if (e.key === 'Escape') { selectedId = null; offen = null; hilfeOffen = false; }
+		else if (k === 'f' && !strg && !e.altKey) { e.preventDefault(); vollbildUmschalten(); }
+		else if (e.key === 'Escape') {
+			if (vollbild && !document.fullscreenElement && !selectedId && !offen && !hilfeOffen) vollbildUmschalten();
+			selectedId = null; offen = null; hilfeOffen = false;
+		}
 	}
 
 	const imEditor = () => {
@@ -754,7 +793,7 @@
 />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="editor" bind:this={editor} onkeydown={taste}>
+<div class={['editor', { vollbild }]} bind:this={editor} onkeydown={taste}>
 	{#if canEdit}
 		<div class="werkzeug reihe" aria-label="Idee bearbeiten">
 			<button class="gold klein" onclick={() => neueIdee()} title="Unteridee an der ausgewählten Idee (Tab)">✨ Neue Idee</button>
@@ -858,6 +897,9 @@
 			<button class="holz klein" onclick={() => zoomMitte(1.2)} aria-label="Hineinzoomen">＋</button>
 			<button class="holz klein" onclick={zentrieren} title="Zur Mitte">🧭</button>
 			<button class="holz klein" onclick={allesZeigen} title="Alles zeigen">🔭</button>
+			<button class="holz klein" onclick={vollbildUmschalten} aria-pressed={vollbild} title={vollbild ? 'Vollbild verlassen (F oder Esc)' : 'Vollbild (F)'}>
+				{vollbild ? '↙ Verlassen' : '⛶ Vollbild'}
+			</button>
 			<button class="holz klein" onclick={() => (hilfeOffen = !hilfeOffen)} aria-expanded={hilfeOffen} title="Hilfe">❔</button>
 		</span>
 	</div>
@@ -946,6 +988,7 @@
 					<li><b>Tipp:</b> Lass dir von ChatGPT oder Claude eine Stichpunkt-Liste schreiben, kopiere sie und drück hier <kbd>Strg</kbd>+<kbd>V</kbd>. Daraus werden Ideen samt Unterideen.</li>
 					<li><kbd>Pfeiltasten</kbd> von Idee zu Idee · <kbd>Leertaste</kbd> Ast ein-/ausklappen · <kbd>Strg</kbd>+<kbd>F</kbd> suchen</li>
 					<li><b>Mausrad</b> zoomen · 🧭 zur Mitte · 🔭 alles zeigen · 🧹 ordentlich anordnen</li>
+					<li><kbd>F</kbd> oder ⛶ Vollbild an und aus · <kbd>Esc</kbd> verlässt das Vollbild</li>
 				</ul>
 			</div>
 		{/if}
@@ -955,6 +998,14 @@
 
 <style>
 	.editor { position: relative; }
+	/* Vollbild: Werkzeugleisten oben, die Karte nimmt den ganzen Rest */
+	.editor.vollbild {
+		position: fixed; inset: 0; z-index: 1000;
+		display: flex; flex-direction: column;
+		padding: .6rem .8rem .8rem;
+		background: radial-gradient(ellipse at center, var(--pergament-hell, #fbf3df) 0%, var(--pergament, #f3e2b8) 70%, #e6cc96 100%);
+	}
+	.editor.vollbild .flaeche { flex: 1; height: auto; min-height: 0; }
 	.werkzeug { margin-bottom: .45rem; gap: .3rem; flex-wrap: wrap; align-items: center; }
 	.werkzeug :global(button.klein) { padding: .3em .65em; }
 	/* Knöpfe nie quetschen; die Leisten brechen lieber um. Inhalt ändert sich bei Auswahl nicht, die Karte springt also nicht. */
