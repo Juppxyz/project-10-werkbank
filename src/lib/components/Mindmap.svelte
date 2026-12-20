@@ -89,28 +89,52 @@
 		zukunft = [];
 	}
 
-	async function zurueck() {
-		const e = verlauf.at(-1);
-		if (!e || verlaufArbeitet || !canEdit || editingId != null) return;
-		verlaufArbeitet = true;
-		verlauf = verlauf.slice(0, -1);
-		if (await e.zurueck()) {
-			zukunft = [...zukunft, e];
-			zeige(`↶ ${e.name} rückgängig gemacht`, 'ok');
-		} else zeige(`„${e.name}" lässt sich nicht mehr rückgängig machen. Vermutlich hat jemand anderes daran gearbeitet.`);
-		verlaufArbeitet = false;
-	}
+	// Warum der letzte Schritt nicht ging (Antwort vom Server oder eigener Hinweis)
+	let letzterFehler = null;
+	const geht_nicht = (grund) => ((letzterFehler = grund), false);
+	// Läuft gerade noch das Speichern eines Textes? Dann erst das abwarten, sonst wird der falsche Schritt rückgängig gemacht.
+	let textSpeichert = null;
 
-	async function wiederholen() {
-		const e = zukunft.at(-1);
-		if (!e || verlaufArbeitet || !canEdit || editingId != null) return;
+	/** Einen Schritt rückgängig machen (richtung = 'zurueck') oder wiederholen ('vor'). */
+	async function schritt(richtung) {
+		if (verlaufArbeitet || !canEdit || editingId != null) return;
 		verlaufArbeitet = true;
-		zukunft = zukunft.slice(0, -1);
-		if (await e.vor()) {
-			verlauf = [...verlauf, e];
-			zeige(`↷ ${e.name} wiederholt`, 'ok');
-		} else zeige(`„${e.name}" lässt sich nicht wiederholen.`);
-		verlaufArbeitet = false;
+		try {
+			if (textSpeichert) await textSpeichert;
+			const zurueck = richtung === 'zurueck';
+			const e = (zurueck ? verlauf : zukunft).at(-1);
+			if (!e) return;
+			if (zurueck) verlauf = verlauf.slice(0, -1);
+			else zukunft = zukunft.slice(0, -1);
+			letzterFehler = null;
+			const ergebnis = await e[richtung]();
+			if (ergebnis === 'abbruch') {
+				// selbst abgebrochen: Schritt bleibt, wo er war
+				if (zurueck) verlauf = [...verlauf, e];
+				else zukunft = [...zukunft, e];
+			} else if (ergebnis) {
+				if (zurueck) zukunft = [...zukunft, e];
+				else verlauf = [...verlauf, e];
+				zeige(`${zurueck ? '↶' : '↷'} ${e.name} ${zurueck ? 'rückgängig gemacht' : 'wiederholt'}`, 'ok');
+			} else {
+				zeige(`„${e.name}" ließ sich nicht ${zurueck ? 'rückgängig machen' : 'wiederholen'}${letzterFehler ? `: ${letzterFehler}` : '.'}`);
+			}
+		} finally {
+			verlaufArbeitet = false;
+			// Ein Knopf, der gerade gesperrt wurde, verliert den Fokus: zurück auf die Karte, damit Strg+Z weiter geht
+			await tick();
+			if (!editor?.contains(document.activeElement) || document.activeElement?.disabled) flaeche?.focus({ preventScroll: true });
+		}
+	}
+	const zurueck = () => schritt('zurueck');
+	const wiederholen = () => schritt('vor');
+
+	// Gegen gedrückt gehaltene Tasten und Doppelklicks: diese Aktionen laufen nie zweimal gleichzeitig
+	let sperre = false;
+	async function einmal(fn) {
+		if (sperre) return;
+		sperre = true;
+		try { await fn(); } finally { sperre = false; }
 	}
 
 	// ---------- Server ----------
@@ -166,6 +190,7 @@
 				nodes = data.nodes;
 				onDaten?.(data);
 				if (selectedId != null && !data.nodes.some((n) => n.id === selectedId)) selectedId = null;
+				auswahlSichtbarMachen();
 			}
 		} catch {
 			/* offline? beim nächsten Mal wieder */
@@ -195,10 +220,12 @@
 				onDaten?.(ergebnis);
 			} else {
 				const info = await res.json().catch(() => null);
-				zeige(info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : 'Speichern fehlgeschlagen'));
+				letzterFehler = info?.message || (res.status === 429 ? 'Langsam! Zu viele Änderungen.' : res.status === 413 ? 'Zu groß für eine Anfrage.' : 'Speichern fehlgeschlagen');
+				zeige(letzterFehler);
 			}
 		} catch {
-			zeige('Keine Verbindung zum Server.');
+			letzterFehler = 'Keine Verbindung zum Server.';
+			zeige(letzterFehler);
 		}
 		busy--;
 		// nach einem Fehler den echten Stand vom Server holen
@@ -231,26 +258,47 @@
 		};
 	}
 
+	/** Passt ein Ast in eine einzige Anfrage zum Zurückholen? (Server: höchstens 500 Ideen und begrenzte Größe) */
+	const rueckholbar = (snap) => snap.nodes.length <= 500 && new TextEncoder().encode(JSON.stringify(snap.nodes)).length < 200_000;
+
 	/** Gelöschten Ast zurückholen. Die neuen Nummern werden in „alias" vermerkt. */
 	async function zurueckholen(snap) {
-		if (!snap || !byId.has(echt(snap.parent))) return false;
+		if (!snap) return false;
+		if (!byId.has(echt(snap.parent))) return geht_nicht('Die Idee darüber gibt es nicht mehr.');
+		if (!rueckholbar(snap)) return geht_nicht('So viele Ideen auf einmal lassen sich nicht zurückholen.');
 		const res = await senden({ op: 'einsetzen', parent_id: echt(snap.parent), nodes: snap.nodes, grund: 'rueckgaengig' });
 		if (!res) return false;
 		for (const [alt, neu] of Object.entries(res.ids)) alias.set(Number(alt), neu);
 		return true;
 	}
 
-	/** Verlaufseintrag für neu entstandene Ideen (neu, eingefügt, dupliziert). */
-	function merkeNeu(ids, name) {
+	/**
+	 * Darf ein Ast jetzt gelöscht werden? Hat er inzwischen mehr Ideen als „erwartet"
+	 * (z. B. weil andere etwas darunter gehängt haben), wird nachgefragt.
+	 */
+	function astLoeschenOk(snaps, erwartet) {
+		const jetzt = snaps.reduce((s, x) => s + x.nodes.length, 0);
+		if (jetzt <= erwartet) return true;
+		const erster = byId.get(snaps[0].nodes[0].key);
+		return confirm(
+			`„${erster?.text ?? '…'}" hat inzwischen ${jetzt - erwartet} weitere ${jetzt - erwartet === 1 ? 'Idee' : 'Ideen'} darunter, vielleicht auch von anderen.\nTrotzdem alles löschen?`
+		);
+	}
+
+	/** Verlaufseintrag für neu entstandene Ideen (neu, eingefügt, dupliziert). anzahl = so viele Ideen sind dabei entstanden. */
+	function merkeNeu(ids, name, anzahl = ids.length) {
 		let snaps = [];
 		merken({
 			name,
 			ids,
 			frisch: true, // gleich danach benennen zählt noch zum Anlegen
 			async zurueck() {
-				snaps = ids.map((id) => schnappschuss(echt(id)));
-				if (snaps.some((s) => !s)) return false;
+				const neu = ids.map((id) => schnappschuss(echt(id)));
+				if (neu.some((s) => !s)) return geht_nicht('Die Idee gibt es nicht mehr.');
+				if (!astLoeschenOk(neu, anzahl)) return 'abbruch';
+				snaps = neu;
 				for (const s of snaps) if (!(await senden({ op: 'delete', id: s.nodes[0].key }))) return false;
+				if (ids.map(echt).includes(selectedId)) selectedId = null;
 				return true;
 			},
 			async vor() {
@@ -264,8 +312,8 @@
 	function merkeAenderung(id, vorher, nachher, name) {
 		merken({
 			name,
-			zurueck: async () => byId.has(echt(id)) && !!(await senden({ op: 'update', id: echt(id), ...vorher })),
-			vor: async () => byId.has(echt(id)) && !!(await senden({ op: 'update', id: echt(id), ...nachher }))
+			zurueck: async () => (byId.has(echt(id)) ? !!(await senden({ op: 'update', id: echt(id), ...vorher })) : geht_nicht('Die Idee gibt es nicht mehr.')),
+			vor: async () => (byId.has(echt(id)) ? !!(await senden({ op: 'update', id: echt(id), ...nachher })) : geht_nicht('Die Idee gibt es nicht mehr.'))
 		});
 	}
 
@@ -353,6 +401,7 @@
 			if (await umhaengen(ziel, nachher)) {
 				merken({ name: 'Umhängen', zurueck: () => umhaengen(altParent, d.start), vor: () => umhaengen(ziel, nachher) });
 				zeige(`🪢 an „${byId.get(ziel)?.text ?? '…'}" gehängt`, 'ok');
+				auswahlSichtbarMachen(); // auf eine eingeklappte Idee gezogen? Dann diese auswählen
 			}
 			return;
 		}
@@ -421,7 +470,8 @@
 
 	async function neueIdee(parent = selected ?? root, pos = null) {
 		if (!canEdit || !parent) return;
-		if (istZu(parent)) await umklappen(parent); // sonst wäre die neue Idee gleich unsichtbar
+		await aufdecken(parent); // sonst wäre die neue Idee gleich unsichtbar
+		parent = byId.get(parent.id) ?? parent;
 		const { x, y } = pos ?? freierPlatz(parent);
 		const unterMitte = parent.parent_id == null;
 		const res = await senden({
@@ -449,8 +499,13 @@
 		editText = n.text;
 		await tick();
 		const el = document.getElementById('knoten-edit');
-		el?.focus({ preventScroll: true }); // sonst verrutscht die Fläche
-		el?.select();
+		if (!el) {
+			// Idee ist gerade nicht sichtbar (z. B. eingeklappt): nicht im Bearbeiten-Zustand hängen bleiben
+			editingId = null;
+			return;
+		}
+		el.focus({ preventScroll: true }); // sonst verrutscht die Fläche
+		el.select();
 	}
 
 	async function fertig(speichern = true) {
@@ -466,10 +521,15 @@
 			if (n && n.text !== text) {
 				const alt = n.text;
 				n.text = text;
-				if (await senden({ op: 'update', id, text })) {
-					// Direkt nach „Neue Idee" gehört das Benennen noch zum Anlegen (ein Schritt zum Rückgängigmachen)
-					if (!frischAngelegt) merkeAenderung(id, { text: alt }, { text }, 'Text ändern');
-				}
+				const arbeit = (async () => {
+					if (await senden({ op: 'update', id, text })) {
+						// Direkt nach „Neue Idee" gehört das Benennen noch zum Anlegen (ein Schritt zum Rückgängigmachen)
+						if (!frischAngelegt) merkeAenderung(id, { text: alt }, { text }, 'Text ändern');
+					}
+				})();
+				textSpeichert = arbeit;
+				await arbeit;
+				if (textSpeichert === arbeit) textSpeichert = null;
 			}
 		}
 		flaeche?.focus({ preventScroll: true });
@@ -477,18 +537,26 @@
 
 	async function loeschen(n = selected) {
 		if (!canEdit || !n || n.parent_id == null) return;
-		const anz = nachfahren(n.id).length;
-		if (anz > 1 && !confirm(`„${n.text}" und ${anz - 1} weitere Ideen darunter löschen?\n(Mit Strg+Z kannst du es rückgängig machen.)`)) return;
 		let snap = schnappschuss(n.id);
+		const anz = snap.nodes.length;
+		// Sehr große Äste passen nicht in eine Anfrage zum Zurückholen: dann ehrlich warnen und keinen Rückgängig-Schritt anbieten
+		const kannZurueck = rueckholbar(snap);
+		if (!kannZurueck) {
+			if (!confirm(`„${n.text}" und ${anz - 1} weitere Ideen darunter löschen?\n\nAchtung: So viele Ideen lassen sich danach NICHT zurückholen!`)) return;
+		} else if (anz > 1 && !confirm(`„${n.text}" und ${anz - 1} weitere Ideen darunter löschen?\n(Mit Strg+Z kannst du es rückgängig machen.)`)) return;
 		const id = n.id;
 		selectedId = n.parent_id;
 		if (!(await senden({ op: 'delete', id }))) return;
+		if (!kannZurueck) return;
 		merken({
 			name: 'Löschen',
 			zurueck: () => zurueckholen(snap),
 			async vor() {
-				snap = schnappschuss(echt(id));
-				return !!snap && !!(await senden({ op: 'delete', id: echt(id) }));
+				const neu = schnappschuss(echt(id));
+				if (!neu) return geht_nicht('Die Idee gibt es nicht mehr.');
+				if (!astLoeschenOk([neu], snap.nodes.length)) return 'abbruch';
+				snap = neu;
+				return !!(await senden({ op: 'delete', id: echt(id) }));
 			}
 		});
 	}
@@ -500,6 +568,24 @@
 		const alt = n[feld];
 		n[feld] = wert;
 		if (await senden({ op: 'update', id: n.id, [feld]: wert })) merkeAenderung(n.id, { [feld]: alt }, { [feld]: wert }, name);
+	}
+
+	/** Die Idee selbst und alle Ideen darüber aufklappen, damit sie (und neue Unterideen) sichtbar sind. */
+	async function aufdecken(n) {
+		const kette = [];
+		for (let p = n; p; p = p.parent_id != null ? byId.get(p.parent_id) : null) kette.push(p.id);
+		for (const id of kette.reverse()) {
+			const p = byId.get(id);
+			if (p && istZu(p)) await umklappen(p);
+		}
+	}
+
+	/** Liegt die Auswahl in einem eingeklappten Ast? Dann die nächste sichtbare Idee darüber auswählen. */
+	function auswahlSichtbarMachen() {
+		let n = selectedId != null ? byId.get(selectedId) : null;
+		if (!n || !versteckt.has(n.id)) return;
+		while (n && versteckt.has(n.id)) n = byId.get(n.parent_id);
+		selectedId = n?.id ?? null;
 	}
 
 	async function umklappen(n = selected) {
@@ -584,7 +670,7 @@
 	async function einsetzenNeu(liste, parent, anker, name) {
 		if (!canEdit || !parent || !liste.length) return;
 		if (liste.length > 500) return zeige('Höchstens 500 Ideen auf einmal.');
-		if (istZu(parent)) await umklappen(parent);
+		await aufdecken(parent);
 		const res = await senden({
 			op: 'einsetzen',
 			parent_id: parent.id,
@@ -592,7 +678,7 @@
 		});
 		if (!res) return;
 		const ids = liste.filter((k) => k.parent == null).map((k) => res.ids[String(k.key)]);
-		merkeNeu(ids, name);
+		merkeNeu(ids, name, liste.length);
 		verlauf.at(-1).frisch = false;
 		selectedId = ids[0];
 		await tick();
@@ -727,11 +813,16 @@
 		if (tippt) return;
 		const strg = e.ctrlKey || e.metaKey;
 		const k = e.key.toLowerCase();
+		// Gedrückt gehaltene Taste: diese Aktionen nicht dauernd wiederholen (sonst füllt sich die Karte mit Kopien)
+		if (e.repeat && ((strg && (k === 'd' || k === 'v')) || e.key === ' ' || e.key === 'Tab')) {
+			e.preventDefault();
+			return;
+		}
 		// Kürzel, die überall im Editor gehen (auch wenn gerade ein Knopf den Fokus hat)
 		if (strg && k === 'z' && !e.shiftKey) { e.preventDefault(); zurueck(); return; }
 		if (strg && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); wiederholen(); return; }
 		if (strg && k === 'f') { e.preventDefault(); suchfeld?.focus(); suchfeld?.select(); return; }
-		if (strg && k === 'd') { e.preventDefault(); duplizieren(); return; }
+		if (strg && k === 'd') { e.preventDefault(); einmal(duplizieren); return; }
 		// Der Rest nur direkt auf der Karte
 		if (e.target !== flaeche) return;
 		if (e.key === 'Tab') {
@@ -742,7 +833,7 @@
 		} else if (e.key === 'Enter' && strg) { e.preventDefault(); nachbarIdee(); }
 		else if ((e.key === 'Enter' || e.key === 'F2') && selected) { e.preventDefault(); bearbeiten(selected); }
 		else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); loeschen(); }
-		else if (e.key === ' ' && selected) { e.preventDefault(); umklappen(); }
+		else if (e.key === ' ' && selected) { e.preventDefault(); einmal(() => umklappen()); }
 		else if (e.key === 'ArrowLeft') { e.preventDefault(); wandern(-1, 0); }
 		else if (e.key === 'ArrowRight') { e.preventDefault(); wandern(1, 0); }
 		else if (e.key === 'ArrowUp') { e.preventDefault(); wandern(0, -1); }
@@ -789,7 +880,7 @@
 <svelte:window
 	onpointerdown={(e) => { if (offen && !(e.target instanceof Element && e.target.closest('.aufklapp'))) offen = null; }}
 	oncopy={(e) => { if (imEditor() && selected) kopieren(e); }}
-	onpaste={(e) => { if (imEditor() && canEdit) { e.preventDefault(); einfuegen(e.clipboardData?.getData('text/plain') ?? null); } }}
+	onpaste={(e) => { if (imEditor() && canEdit) { e.preventDefault(); const text = e.clipboardData?.getData('text/plain') ?? null; einmal(() => einfuegen(text)); } }}
 />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -856,10 +947,10 @@
 			</span>
 			<span class="trenner"></span>
 
-			<button class="holz klein klapp-knopf" disabled={!selected || !hatKinder(selected)} onclick={() => umklappen()} title="Ast ein- oder ausklappen (Leertaste)">
+			<button class="holz klein klapp-knopf" disabled={!selected || !hatKinder(selected)} onclick={() => einmal(() => umklappen())} title="Ast ein- oder ausklappen (Leertaste)">
 				{selected && istZu(selected) ? '➕ Aufklappen' : '➖ Einklappen'}
 			</button>
-			<button class="holz klein" disabled={!selected || selected.parent_id == null} onclick={duplizieren} title="Idee samt Ast verdoppeln (Strg+D)">👯 Duplizieren</button>
+			<button class="holz klein" disabled={!selected || selected.parent_id == null} onclick={() => einmal(duplizieren)} title="Idee samt Ast verdoppeln (Strg+D)">👯 Duplizieren</button>
 			<button class="klein" disabled={!selected || selected.parent_id == null} onclick={() => loeschen()} title="Löschen (Entf)">🔥 Löschen</button>
 		</div>
 	{/if}
@@ -872,7 +963,7 @@
 		{/if}
 		<button class="holz klein" disabled={!selected} onclick={() => kopieren()} title="Idee samt Ast kopieren (Strg+C)">📋 Kopieren</button>
 		{#if canEdit}
-			<button class="holz klein" onclick={einfuegenKnopf} title="Einfügen an der ausgewählten Idee (Strg+V). Klappt auch mit Listen aus ChatGPT oder Claude.">📥 Einfügen</button>
+			<button class="holz klein" onclick={() => einmal(einfuegenKnopf)} title="Einfügen an der ausgewählten Idee (Strg+V). Klappt auch mit Listen aus ChatGPT oder Claude.">📥 Einfügen</button>
 			<button class="holz klein" onclick={aufraeumen} title="Ausgewählten Ast oder ganze Karte ordentlich anordnen">🧹 Aufräumen</button>
 		{/if}
 		<button class="holz klein" onclick={alsListeKopieren} title="Ausgewählten Ast (oder alles) als Text-Liste kopieren">📜 Als Liste</button>
@@ -966,7 +1057,7 @@
 							title="Aufklappen"
 							onpointerdown={(e) => e.stopPropagation()}
 							ondblclick={(e) => e.stopPropagation()}
-							onclick={(e) => { e.stopPropagation(); umklappen(n); }}
+							onclick={(e) => { e.stopPropagation(); einmal(() => umklappen(n)); }}
 						>+{nachfahren(n.id).length - 1}</button>
 					{/if}
 					{#if zielId === n.id}<span class="ziel-hinweis">🪢 hier anhängen</span>{/if}
