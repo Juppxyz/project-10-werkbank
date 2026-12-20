@@ -1,22 +1,67 @@
-/* ==== Werkbank: Fantasy-Look (Pergament, Holz, Wachssiegel) ==== */
+/* ==== Werkbank: Block-Look (Minecraft-Inventar trifft Dashboard) ====
+   Dunkler Stein-Hintergrund, helle Block-Panels mit harter Kante, Pixel-Schrift für Titel,
+   Inter für Fließtext. Farben immer über die Variablen hier, nie hart in Komponenten. */
 :root {
-	--holz-dunkel: #3b2414;
-	--holz: #6b4226;
-	--holz-hell: #8b5a33;
-	--pergament: #f3e2bd;
-	--pergament-hell: #faf0d7;
-	--pergament-rand: #c9a66b;
-	--tinte: #2e1f14;
-	--tinte-blass: #6d5640;
-	--siegel: #a4262c;
-	--siegel-hell: #c8393f;
-	--gold: #d4a437;
-	--gold-hell: #f3cf6a;
-	--smaragd: #2f7d4f;
-	--saphir: #2c5d8f;
-	--schrift-titel: 'MedievalSharp', 'Palatino Linotype', serif;
-	--schrift: 'Alegreya', Georgia, serif;
-	--radius: 10px;
+	/* Grundflächen */
+	--grund: #1b1c1f;          /* Seitenhintergrund (Tiefenschiefer) */
+	--grund-2: #2a2b2f;        /* Kopfleiste, dunkle Flächen */
+	--grund-3: #3a3b40;        /* Hover auf dunklen Flächen */
+	--flaeche: #f3f4f5;        /* Panels */
+	--flaeche-2: #e3e5e8;      /* Mulden in Panels (Spalten, Seitenleisten) */
+	--weiss: #ffffff;
+	--schwarz: #000000;        /* Schlagschatten von Schrift, Kanten auf dunklem Grund */
+	--rand: #1e1e1f;           /* harte Außenkante */
+	--rand-hell: #c3c6cb;      /* Trennlinien in Panels */
+	--fase: #d3d6da;           /* dunkle Unterkante der Panels */
+
+	/* Stein (graue Zweit-Knöpfe) */
+	--stein: #d0d2d6;
+	--stein-hell: #e2e4e7;
+	--stein-dunkel: #8c8e93;
+
+	/* Text */
+	--text: #1e1e1f;
+	--text-blass: #55585d;
+	--text-hell: #e9eaec;      /* auf dunklem Grund */
+	--text-hell-blass: #a9acb2;
+
+	/* Akzente (Gras, Erde, Gold, Redstone, Wasser, Diamant) */
+	--gruen: #3c8527;
+	--gruen-hell: #52a535;
+	--gruen-dunkel: #1d4d13;
+	--gruen-hover: #2f6b1f;    /* Knopf unter der Maus: dunkler, damit weiße Schrift lesbar bleibt */
+	--gruen-blass: #e4f1de;    /* ausgewählt, erledigt, Ablageziel */
+	--erde: #79553a;
+	--erde-dunkel: #593d29;
+	--gold: #f2c230;
+	--gold-hell: #ffe08a;
+	--rot: #c33636;
+	--rot-dunkel: #7a1f1f;
+	--rot-hover: #a82c2c;
+	--rot-blass: #fdecec;      /* Hintergrund von Fehlermeldungen */
+	--blau: #1d5fb4;
+	--diamant: #3fc7d6;
+	--fokus: #2f74e8;          /* mind. 3:1 auf hellen Mulden und auf dunklem Grund */
+
+	--schrift-titel: 'Pixelify Sans', 'Courier New', monospace;
+	--schrift: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--radius: 2px;
+	--schatten: 4px 4px 0 rgba(0, 0, 0, .35);           /* Licht immer von oben links */
+	--schatten-klein: 3px 3px 0 rgba(0, 0, 0, .25);
+
+	/* Alte Namen aus dem Pergament-Look. Nicht mehr verwenden, nur damit nichts bricht. */
+	--pergament: var(--flaeche);
+	--pergament-hell: var(--weiss);
+	--pergament-rand: var(--rand-hell);
+	--tinte: var(--text);
+	--tinte-blass: var(--text-blass);
+	--siegel: var(--gruen);
+	--siegel-hell: var(--gruen-hell);
+	--holz: var(--grund-3);
+	--holz-hell: #5a5b60;
+	--holz-dunkel: var(--grund-2);
+	--smaragd: var(--gruen);
+	--saphir: var(--blau);
 }
 
 * { box-sizing: border-box; }
@@ -25,129 +70,163 @@ html, body { margin: 0; min-height: 100%; }
 
 body {
 	font-family: var(--schrift);
-	font-size: 18px;
-	color: var(--tinte);
-	/* Holztisch */
-	background-color: var(--holz);
+	font-size: 16px;
+	line-height: 1.5;
+	color: var(--text);
+	/* Tiefenschiefer: sehr leises Block-Raster */
+	background-color: var(--grund);
 	background-image:
-		repeating-linear-gradient(90deg, rgba(0,0,0,.07) 0 2px, transparent 2px 140px),
-		repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 7px),
-		repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 3px, transparent 3px 23px),
-		radial-gradient(ellipse at 30% 20%, var(--holz-hell), var(--holz) 55%, var(--holz-dunkel));
+		conic-gradient(rgba(255, 255, 255, .022) 25%, transparent 0 50%, rgba(255, 255, 255, .022) 0 75%, transparent 0),
+		linear-gradient(180deg, rgba(60, 133, 39, .10), transparent 420px);
+	background-size: 32px 32px, 100% 100%;
 	background-attachment: fixed;
+	-webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, .titel {
 	font-family: var(--schrift-titel);
-	font-weight: normal;
-	letter-spacing: .02em;
+	font-weight: 600;
+	letter-spacing: .01em;
+	line-height: 1.2;
 	margin: 0 0 .5em;
 }
-h1 { font-size: 2.1rem; }
-h2 { font-size: 1.5rem; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.1rem; }
 
-a { color: var(--saphir); }
+a { color: var(--blau); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
 
-/* Pergament-Karte */
-.pergament {
+:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+
+/* Seitentitel auf dunklem Grund, mit Minecraft-Schlagschatten */
+.seitentitel, .banner {
+	font-family: var(--schrift-titel);
+	font-weight: 600;
+	font-size: 2rem;
+	color: var(--weiss);
+	text-shadow: 3px 3px 0 var(--schwarz);
+	margin: 0 0 1rem;
+}
+.auf-dunkel { color: var(--text-hell); }
+.auf-dunkel-blass { color: var(--text-hell-blass); }
+
+/* Panel: heller Block mit harter Kante und kleiner Fase */
+.panel, .pergament {
 	position: relative;
-	background:
-		radial-gradient(ellipse at center, var(--pergament-hell) 0%, var(--pergament) 65%, #e6cc96 100%);
+	background: var(--flaeche);
+	border: 2px solid var(--rand);
 	border-radius: var(--radius);
 	padding: 1.25rem 1.5rem;
-	box-shadow:
-		0 0 0 2px var(--pergament-rand),
-		inset 0 0 30px rgba(140, 95, 40, .35),
-		0 8px 18px rgba(0,0,0,.45);
+	box-shadow: inset 0 2px 0 var(--weiss), inset 0 -4px 0 var(--fase), var(--schatten);
 }
-.pergament::after {
-	/* leichte Flecken */
-	content: '';
-	position: absolute; inset: 0;
-	border-radius: inherit;
-	pointer-events: none;
-	background:
-		radial-gradient(circle at 85% 15%, rgba(160,110,50,.07) 0 40px, transparent 60px),
-		radial-gradient(circle at 10% 90%, rgba(160,110,50,.06) 0 50px, transparent 90px);
-}
+.panel > :first-child, .pergament > :first-child { margin-top: 0; }
+.panel > :last-child, .pergament > :last-child { margin-bottom: 0; }
 
-/* Banner-Überschrift */
-.banner {
-	display: inline-block;
-	position: relative;
-	background: linear-gradient(var(--siegel-hell), var(--siegel));
-	color: var(--pergament-hell);
-	font-family: var(--schrift-titel);
-	padding: .35em 1.4em;
-	margin: 0 1em .8em;
-	box-shadow: 0 3px 0 #6e1519, 0 6px 10px rgba(0,0,0,.35);
-	text-shadow: 0 1px 0 #6e1519;
-}
-.banner::before, .banner::after {
-	content: '';
-	position: absolute; top: 6px;
-	border: 1em solid #7e1a1f;
-	z-index: -1;
-}
-.banner::before { left: -1.3em; border-left-color: transparent; }
-.banner::after { right: -1.3em; border-right-color: transparent; }
-
-/* Knöpfe: Wachssiegel und Holz */
+/* Knöpfe: Block-Tasten mit dunkler Unterkante, gedrückt rutscht der Text nach unten */
 button, .knopf {
 	font-family: var(--schrift-titel);
+	font-weight: 500;
 	font-size: 1rem;
+	line-height: 1.2;
 	cursor: pointer;
-	border: none;
-	border-radius: 999px;
-	padding: .5em 1.2em;
-	color: var(--pergament-hell);
-	background: radial-gradient(circle at 35% 30%, var(--siegel-hell), var(--siegel) 60%, #7a1a1f);
-	box-shadow: 0 3px 0 #5c1216, 0 5px 8px rgba(0,0,0,.3), inset 0 0 0 2px rgba(255,255,255,.12);
+	border: 2px solid var(--rand);
+	border-radius: var(--radius);
+	padding: .45em 1.1em .6em;
+	color: var(--weiss);
+	background: var(--gruen);
+	box-shadow: inset 0 -4px 0 var(--gruen-dunkel), inset 0 2px 0 rgba(255, 255, 255, .25);
+	text-shadow: 1px 1px 0 rgba(0, 0, 0, .35);
 	text-decoration: none;
+	white-space: nowrap;
 	display: inline-flex; align-items: center; gap: .4em;
-	transition: transform .1s, box-shadow .1s, filter .2s;
+	transition: background-color .12s, filter .12s;
 }
-button:hover, .knopf:hover { filter: brightness(1.1); transform: translateY(-1px) rotate(-1deg); }
-button:active, .knopf:active { transform: translateY(2px); box-shadow: 0 1px 0 #5c1216; }
+button:hover, .knopf:hover { background-color: var(--gruen-hover); }
+button:active, .knopf:active { box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3); padding-top: .6em; padding-bottom: .45em; }
+button:disabled { cursor: not-allowed; filter: grayscale(.6); opacity: .55; }
+button:disabled:active { box-shadow: inset 0 -4px 0 var(--gruen-dunkel); padding: .45em 1.1em .6em; }
+
+/* Hauptaktion (alter Name „gold“) = grün wie Standard */
+button.gold, .knopf.gold { background-color: var(--gruen); }
+button.gold:hover, .knopf.gold:hover { background-color: var(--gruen-hover); }
+/* Zweitaktion: Stein */
 button.holz, .knopf.holz {
-	background: linear-gradient(var(--holz-hell), var(--holz));
-	box-shadow: 0 3px 0 var(--holz-dunkel), 0 5px 8px rgba(0,0,0,.3);
+	color: var(--text);
+	background: var(--stein);
+	box-shadow: inset 0 -4px 0 var(--stein-dunkel), inset 0 2px 0 rgba(255, 255, 255, .6);
+	text-shadow: none;
 }
-button.gold, .knopf.gold {
-	color: var(--tinte);
-	background: radial-gradient(circle at 35% 30%, var(--gold-hell), var(--gold) 70%);
-	box-shadow: 0 3px 0 #8a6a1c, 0 5px 8px rgba(0,0,0,.3);
+button.holz:hover, .knopf.holz:hover { background-color: var(--stein-hell); }
+/* Löschen und Gefährliches: Redstone */
+button.gefahr, .knopf.gefahr {
+	background: var(--rot);
+	box-shadow: inset 0 -4px 0 var(--rot-dunkel), inset 0 2px 0 rgba(255, 255, 255, .2);
 }
-button.klein, .knopf.klein { font-size: .85rem; padding: .3em .8em; }
-button.leise {
-	background: transparent; color: var(--tinte-blass); box-shadow: none; padding: .2em .5em;
+button.gefahr:hover, .knopf.gefahr:hover { background-color: var(--rot-hover); }
+button.klein, .knopf.klein { font-size: .85rem; padding: .3em .75em .42em; }
+button.klein:active, .knopf.klein:active { padding: .42em .75em .3em; }
+button.leise, .knopf.leise {
+	background: transparent; color: var(--text-blass); box-shadow: none; text-shadow: none;
+	border-color: transparent; padding: .2em .5em;
 }
-button.leise:hover { color: var(--siegel); transform: none; }
+button.leise:hover, .knopf.leise:hover { color: var(--text); background: rgba(0, 0, 0, .06); }
+button.leise:active { padding: .2em .5em; }
 
 input, textarea, select {
 	font-family: var(--schrift);
 	font-size: 1rem;
-	color: var(--tinte);
-	background: rgba(255, 250, 235, .8);
-	border: 2px solid var(--pergament-rand);
-	border-radius: 8px;
+	color: var(--text);
+	background: var(--weiss);
+	border: 2px solid var(--rand);
+	border-radius: var(--radius);
 	padding: .45em .7em;
+	box-shadow: inset 0 2px 0 rgba(0, 0, 0, .08);
 }
-input:focus, textarea:focus, select:focus { outline: 3px solid var(--gold); outline-offset: 1px; }
+input:focus, textarea:focus, select:focus { outline: 3px solid var(--fokus); outline-offset: 1px; }
+input[type=color] { width: 42px; height: 36px; padding: 2px; cursor: pointer; flex-shrink: 0; }
+input:disabled, textarea:disabled, select:disabled { background: var(--flaeche-2); color: var(--text-blass); }
+
+/* Kleine Marken (Abteilung, Status) */
+.marke {
+	display: inline-flex; align-items: center; gap: .25em;
+	font-size: .78rem; font-weight: 600; line-height: 1.4;
+	padding: .05em .5em; border: 2px solid var(--rand); border-radius: var(--radius);
+	color: var(--text); white-space: nowrap;
+}
+.marke.gold { background: var(--gold-hell); }
+
+/* Fehlermeldung unter Formularen */
+p.fehler {
+	background: var(--rot-blass); border: 2px solid var(--rot); border-radius: var(--radius);
+	color: var(--rot-dunkel); font-weight: 600; padding: .5rem .8rem;
+}
 
 .reihe { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
-.blass { color: var(--tinte-blass); }
+.blass { color: var(--text-blass); }
 .raster { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 
+/* Listen mit kleinen Block-Punkten */
+.liste { list-style: none; padding: 0; margin: 0 0 1rem; }
+.liste > li { padding: .45rem 0; border-bottom: 2px solid var(--flaeche-2); }
+.liste.punkte > li { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.liste.punkte > li::before { content: ''; width: 8px; height: 8px; background: var(--gruen); box-shadow: 1px 1px 0 var(--gruen-dunkel); flex-shrink: 0; }
+
 .avatar {
-	width: 34px; height: 34px; border-radius: 50%;
-	border: 2px solid var(--gold);
+	width: 34px; height: 34px; border-radius: var(--radius);
+	border: 2px solid var(--rand);
 	object-fit: cover;
-	background: var(--pergament);
+	image-rendering: pixelated;
+	background: var(--flaeche-2);
+	color: var(--rand);
 	display: inline-grid; place-items: center;
-	font-family: var(--schrift-titel); font-size: .9rem;
+	font-family: var(--schrift-titel); font-weight: 600;
 	flex-shrink: 0;
+	box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .18), inset 3px 3px 0 rgba(255, 255, 255, .3);
 }
 
-@keyframes wackeln { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-4deg) } 75% { transform: rotate(4deg) } }
 @keyframes schweben { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

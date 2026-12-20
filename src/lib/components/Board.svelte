@@ -12,9 +12,9 @@
 	let { tasks, users, departments, fixedDepartment = null, standardDepartment = null, assignToMe = null, canEdit = true } = $props();
 
 	const SPALTEN = [
-		{ id: 'offen', name: 'Offen', icon: '📜' },
-		{ id: 'arbeit', name: 'In Arbeit', icon: '⚒️' },
-		{ id: 'fertig', name: 'Fertig', icon: '🏆' }
+		{ id: 'offen', name: 'Offen', icon: '📋' },
+		{ id: 'arbeit', name: 'In Arbeit', icon: '⛏️' },
+		{ id: 'fertig', name: 'Fertig', icon: '✅' }
 	];
 
 	// Lokale Kopie, damit verschobene Karten sofort umspringen. Wird bei neuen Daten vom Server ersetzt.
@@ -54,7 +54,7 @@
 			id: Math.random(), x, y,
 			dx: Math.cos((i / 14) * Math.PI * 2) * (60 + Math.random() * 60),
 			dy: Math.sin((i / 14) * Math.PI * 2) * (60 + Math.random() * 60) - 40,
-			e: ['✨', '⭐', '🪙', '🎉'][i % 4]
+			e: ['✨', '💎', '🟩', '⭐'][i % 4]
 		}));
 		funken = [...funken, ...neu];
 		setTimeout(() => (funken = funken.filter((f) => !neu.includes(f))), 900);
@@ -172,7 +172,7 @@
 	<span class="funke" style="left:{f.x}px; top:{f.y}px; --dx:{f.dx}px; --dy:{f.dy}px">{f.e}</span>
 {/each}
 
-<dialog bind:this={dialog} class="pergament">
+<dialog bind:this={dialog} class="panel">
 	{#if offen}
 		{const editierbar = $derived(darf(offen))}
 		<form method="dialog" onsubmit={(e) => { e.preventDefault(); speichern(); }}>
@@ -203,7 +203,7 @@
 			</div>
 			<div class="reihe aktionen">
 				{#if editierbar}
-					<button type="button" class="leise" onclick={entfernen}>🔥 Löschen</button>
+					<button type="button" class="gefahr" onclick={entfernen}>🗑️ Löschen</button>
 					<span style="flex:1"></span>
 					<button type="button" class="holz" onclick={() => dialog.close()}>Abbrechen</button>
 					<button type="submit" class="gold">Speichern</button>
@@ -219,48 +219,53 @@
 
 <style>
 	.board { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 1rem; overflow-x: auto; }
+	/* Spalten wie Inventar-Mulden */
 	.spalte {
-		background: rgba(90, 61, 34, .12);
-		border: 2px dashed var(--pergament-rand);
-		border-radius: 12px;
+		background: var(--flaeche-2);
+		border: 2px solid var(--rand);
+		border-radius: var(--radius);
+		box-shadow: inset 3px 3px 0 rgba(0, 0, 0, .1), inset -2px -2px 0 rgba(255, 255, 255, .6);
 		padding: .8rem;
 		min-height: 300px;
-		transition: background .15s, transform .15s;
+		transition: background-color .12s;
 	}
-	.spalte.ueber { background: rgba(212, 164, 55, .3); transform: scale(1.01); }
+	.spalte.ueber { background: var(--gruen-blass); }
 	h3 { display: flex; align-items: center; gap: .4rem; }
 	.anzahl {
-		margin-left: auto; font-family: var(--schrift); font-size: .85rem;
-		background: var(--holz); color: var(--pergament); border-radius: 999px; padding: .05em .6em;
+		margin-left: auto; font-family: var(--schrift-titel); font-size: .85rem;
+		background: var(--grund-2); color: var(--weiss); border: 2px solid var(--schwarz); border-radius: var(--radius); padding: 0 .5em;
 	}
 	.aufgabe {
-		background: var(--pergament-hell);
-		border: 2px solid #5a3d22;
-		border-radius: 8px;
+		background: var(--weiss);
+		border: 2px solid var(--rand);
+		border-radius: var(--radius);
 		padding: .55rem .7rem;
 		margin-bottom: .6rem;
-		box-shadow: 2px 3px 0 rgba(90, 61, 34, .5);
+		box-shadow: var(--schatten-klein);
 		cursor: grab;
-		transition: transform .15s;
+		transition: transform .12s, box-shadow .12s;
 	}
-	.aufgabe:hover { transform: rotate(-1deg) translateY(-2px); }
-	.aufgabe.fertig .titelknopf { text-decoration: line-through; text-decoration-color: var(--siegel); }
+	.aufgabe:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 rgba(0, 0, 0, .25); }
+	.aufgabe.fertig { background: var(--gruen-blass); }
+	.aufgabe.fertig .titelknopf { text-decoration: line-through; text-decoration-color: var(--gruen); text-decoration-thickness: 2px; }
 	.titelknopf {
 		all: unset; cursor: pointer; display: block; width: 100%;
-		font-family: var(--schrift); font-weight: 700; color: var(--tinte);
+		font-family: var(--schrift); font-weight: 600; color: var(--text);
 	}
+	.titelknopf:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
 	.unten { display: flex; align-items: center; gap: .4rem; margin-top: .4rem; font-size: .85rem; }
 	.wer { margin-left: auto; }
-	.marke { font-size: .75rem; padding: .05em .5em; border-radius: 999px; border: 1px solid rgba(0,0,0,.2); }
+	.marke { font-size: .72rem; }
 	.klein { font-size: .8rem; }
-	.plus { width: 100%; }
+	.plus { width: 100%; justify-content: center; border: 2px dashed var(--rand-hell); }
+	.plus:hover { border-color: var(--text-blass); }
 	.neu { width: 100%; }
-	.fehler { background: var(--siegel); color: white; padding: .3em 1em; border-radius: 8px; }
-	dialog { border: none; width: min(560px, 92vw); }
-	dialog::backdrop { background: rgba(30, 15, 5, .6); backdrop-filter: blur(2px); }
-	dialog label { display: block; margin-top: .7rem; font-weight: 700; }
+	/* fest im Bild, damit die Seite beim Öffnen nicht nach oben springt (.panel setzt sonst position: relative) */
+	dialog { position: fixed; width: min(560px, 92vw); }
+	dialog::backdrop { background: rgba(10, 10, 12, .65); backdrop-filter: blur(2px); }
+	dialog label { display: block; margin-top: .7rem; font-weight: 600; }
 	dialog textarea, dialog select { width: 100%; font-weight: normal; margin-top: .2rem; }
-	.gross { width: 100%; font-family: var(--schrift-titel); font-size: 1.3rem; }
+	.gross { width: 100%; font-family: var(--schrift-titel); font-weight: 500; font-size: 1.3rem; }
 	.felder { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
 	.aktionen { margin-top: 1.2rem; }
 	.funke {
@@ -272,6 +277,11 @@
 	}
 	@media (max-width: 700px) {
 		.board { grid-template-columns: 1fr; }
+		.spalte { min-height: 0; }
 		.felder { grid-template-columns: 1fr; }
+		/* Handy: Abbrechen und Speichern nebeneinander, Löschen darunter */
+		.aktionen > span:not(.blass) { display: none; }
+		.aktionen > button:not(.gefahr) { flex: 1 1 40%; justify-content: center; }
+		.aktionen > .gefahr { order: 2; }
 	}
 </style>

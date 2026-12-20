@@ -1,4 +1,4 @@
-// Admin („Thronsaal"): Einladungen, Abteilungen, Rollen, Verbannungen.
+// Admin-Bereich: Einladungen, Abteilungen, Rollen, Sperren.
 // Jede Funktion hier prüft selbst, ob ein Admin angemeldet ist (zusätzlich zu hooks.server.js).
 import { fail, error } from '@sveltejs/kit';
 import { db, detachNodes } from '#lib/server/db.js';

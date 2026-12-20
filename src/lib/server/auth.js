@@ -79,7 +79,7 @@ export function consumeInvite(code, userId) {
 	return res.changes === 1;
 }
 
-/** Wurde diese Discord-ID vom Admin aus der Gilde geworfen? Dann hilft auch keine neue Einladung. */
+/** Wurde diese Discord-ID vom Admin gesperrt? Dann hilft auch keine neue Einladung. */
 export function isBanned(discordId) {
 	return !!db.prepare('SELECT 1 FROM banned WHERE discord_id = ?').get(discordId);
 }

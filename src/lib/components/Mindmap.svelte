@@ -1,6 +1,6 @@
 <!--
 	Mindmap: Ideen sammeln, verbinden, gestalten.
-	Bedienung (Kurzfassung, die ausführliche Hilfe steckt hinter dem ❔-Knopf):
+	Bedienung (Kurzfassung, die ausführliche Hilfe steckt hinter dem ?-Knopf):
 	- Hintergrund ziehen = Karte verschieben, Mausrad = zoomen
 	- Idee ziehen = Idee samt Ast verschieben; auf eine andere Idee fallen lassen = dort anhängen
 	- Doppelklick auf eine Idee = Text bearbeiten, Doppelklick auf den Hintergrund = neue Idee
@@ -115,7 +115,7 @@
 			} else if (ergebnis) {
 				if (zurueck) zukunft = [...zukunft, e];
 				else verlauf = [...verlauf, e];
-				zeige(`${zurueck ? '↶' : '↷'} ${e.name} ${zurueck ? 'rückgängig gemacht' : 'wiederholt'}`, 'ok');
+				zeige(`${zurueck ? '↩️' : '↪️'} ${e.name} ${zurueck ? 'rückgängig gemacht' : 'wiederholt'}`, 'ok');
 			} else {
 				zeige(`„${e.name}" ließ sich nicht ${zurueck ? 'rückgängig machen' : 'wiederholen'}${letzterFehler ? `: ${letzterFehler}` : '.'}`);
 			}
@@ -628,7 +628,7 @@
 		const text = gliederung(selected?.id ?? root.id);
 		try {
 			await navigator.clipboard.writeText(text);
-			zeige('📜 Als Liste kopiert. Du kannst sie z. B. in einen Chat mit der KI einfügen.', 'ok');
+			zeige('📝 Als Liste kopiert. Du kannst sie z. B. in einen Chat mit der KI einfügen.', 'ok');
 		} catch {
 			zeige('Kopieren hat der Browser nicht erlaubt.');
 		}
@@ -912,7 +912,7 @@
 				{#if offen === 'farbe' && selected}
 					<div class="menue farben" role="menu">
 						{#each FARBEN as f (f)}
-							<button class={['farbe', { an: selected.color === f }]} style="background:{f}" aria-label="Farbe {f}" onclick={() => aendern('color', f, 'Farbe ändern')}></button>
+							<button class={['farbe', { an: selected.color === f }]} style="background:{f}" aria-label="Farbe {f}" aria-pressed={selected.color === f} onclick={() => aendern('color', f, 'Farbe ändern')}></button>
 						{/each}
 						<label class="eigene" title="Eigene Farbe">
 							🎨 Eigene: <input type="color" value={selected.color} onchange={(e) => aendern('color', e.currentTarget.value, 'Farbe ändern')} />
@@ -951,14 +951,14 @@
 				{selected && istZu(selected) ? '➕ Aufklappen' : '➖ Einklappen'}
 			</button>
 			<button class="holz klein" disabled={!selected || selected.parent_id == null} onclick={() => einmal(duplizieren)} title="Idee samt Ast verdoppeln (Strg+D)">👯 Duplizieren</button>
-			<button class="klein" disabled={!selected || selected.parent_id == null} onclick={() => loeschen()} title="Löschen (Entf)">🔥 Löschen</button>
+			<button class="gefahr klein" disabled={!selected || selected.parent_id == null} onclick={() => loeschen()} title="Löschen (Entf)">🗑️ Löschen</button>
 		</div>
 	{/if}
 
 	<div class="werkzeug reihe" aria-label="Karte">
 		{#if canEdit}
-			<button class="holz klein" disabled={!verlauf.length || verlaufArbeitet} onclick={zurueck} title={verlauf.length ? `Rückgängig: ${verlauf.at(-1).name} (Strg+Z)` : 'Nichts rückgängig zu machen'} aria-label="Rückgängig">↶</button>
-			<button class="holz klein" disabled={!zukunft.length || verlaufArbeitet} onclick={wiederholen} title={zukunft.length ? `Wiederholen: ${zukunft.at(-1).name} (Strg+Y)` : 'Nichts zu wiederholen'} aria-label="Wiederholen">↷</button>
+			<button class="holz klein" disabled={!verlauf.length || verlaufArbeitet} onclick={zurueck} title={verlauf.length ? `Rückgängig: ${verlauf.at(-1).name} (Strg+Z)` : 'Nichts rückgängig zu machen'} aria-label="Rückgängig">↩️</button>
+			<button class="holz klein" disabled={!zukunft.length || verlaufArbeitet} onclick={wiederholen} title={zukunft.length ? `Wiederholen: ${zukunft.at(-1).name} (Strg+Y)` : 'Nichts zu wiederholen'} aria-label="Wiederholen">↪️</button>
 			<span class="trenner"></span>
 		{/if}
 		<button class="holz klein" disabled={!selected} onclick={() => kopieren()} title="Idee samt Ast kopieren (Strg+C)">📋 Kopieren</button>
@@ -966,7 +966,7 @@
 			<button class="holz klein" onclick={() => einmal(einfuegenKnopf)} title="Einfügen an der ausgewählten Idee (Strg+V). Klappt auch mit Listen aus ChatGPT oder Claude.">📥 Einfügen</button>
 			<button class="holz klein" onclick={aufraeumen} title="Ausgewählten Ast oder ganze Karte ordentlich anordnen">🧹 Aufräumen</button>
 		{/if}
-		<button class="holz klein" onclick={alsListeKopieren} title="Ausgewählten Ast (oder alles) als Text-Liste kopieren">📜 Als Liste</button>
+		<button class="holz klein" onclick={alsListeKopieren} title="Ausgewählten Ast (oder alles) als Text-Liste kopieren">📝 Als Liste</button>
 		<span class="suche">
 			<input
 				bind:this={suchfeld}
@@ -986,12 +986,12 @@
 			<button class="holz klein" onclick={() => zoomMitte(1 / 1.2)} aria-label="Herauszoomen">－</button>
 			<small class="zoom">{Math.round(view.scale * 100)} %</small>
 			<button class="holz klein" onclick={() => zoomMitte(1.2)} aria-label="Hineinzoomen">＋</button>
-			<button class="holz klein" onclick={zentrieren} title="Zur Mitte">🧭</button>
-			<button class="holz klein" onclick={allesZeigen} title="Alles zeigen">🔭</button>
+			<button class="holz klein" onclick={zentrieren} title="Zur Mitte" aria-label="Zur Mitte">🧭</button>
+			<button class="holz klein" onclick={allesZeigen} title="Alles zeigen" aria-label="Alles zeigen">🔭</button>
 			<button class="holz klein" onclick={vollbildUmschalten} aria-pressed={vollbild} title={vollbild ? 'Vollbild verlassen (F oder Esc)' : 'Vollbild (F)'}>
 				{vollbild ? '↙ Verlassen' : '⛶ Vollbild'}
 			</button>
-			<button class="holz klein" onclick={() => (hilfeOffen = !hilfeOffen)} aria-expanded={hilfeOffen} title="Hilfe">❔</button>
+			<button class="holz klein" onclick={() => (hilfeOffen = !hilfeOffen)} aria-expanded={hilfeOffen} title="Hilfe" aria-label="Hilfe">?</button>
 		</span>
 	</div>
 
@@ -1067,9 +1067,9 @@
 
 		{#if meldung}<div class={['meldung', meldung.art]} role="status">{meldung.art === 'fehler' ? '⚠️ ' : ''}{meldung.text}</div>{/if}
 		{#if hilfeOffen}
-			<div class="hilfe-tafel pergament" onpointerdown={(e) => e.stopPropagation()}>
+			<div class="hilfe-tafel panel" onpointerdown={(e) => e.stopPropagation()} onwheel={(e) => e.stopPropagation()}>
 				<button class="leise schliessen" onclick={() => (hilfeOffen = false)} aria-label="Hilfe schließen">✖</button>
-				<h3>❔ So geht's</h3>
+				<h3>So geht's</h3>
 				<ul>
 					<li><b>Doppelklick</b> auf eine Idee: Text ändern. Auf den Hintergrund: neue Idee.</li>
 					<li><b>Ziehen</b>: Idee samt Ast verschieben. Auf eine andere Idee <b>fallen lassen</b>: dort anhängen.</li>
@@ -1083,7 +1083,7 @@
 				</ul>
 			</div>
 		{/if}
-		<div class="hilfe">Doppelklick = neue Idee / Text ändern · Strg+Z = rückgängig · ❔ = alle Kniffe</div>
+		<div class="hilfe">Doppelklick = neue Idee / Text ändern · Strg+Z = rückgängig · ? = alle Kniffe</div>
 	</div>
 </div>
 
@@ -1094,30 +1094,32 @@
 		position: fixed; inset: 0; z-index: 1000;
 		display: flex; flex-direction: column;
 		padding: .6rem .8rem .8rem;
-		background: radial-gradient(ellipse at center, var(--pergament-hell, #fbf3df) 0%, var(--pergament, #f3e2b8) 70%, #e6cc96 100%);
+		background: var(--flaeche);
 	}
 	.editor.vollbild .flaeche { flex: 1; height: auto; min-height: 0; }
 	.werkzeug { margin-bottom: .45rem; gap: .3rem; flex-wrap: wrap; align-items: center; }
 	.werkzeug :global(button.klein) { padding: .3em .65em; }
 	/* Knöpfe nie quetschen; die Leisten brechen lieber um. Inhalt ändert sich bei Auswahl nicht, die Karte springt also nicht. */
 	.werkzeug > *, .rechts > * { flex-shrink: 0; white-space: nowrap; }
+	/* … außer der Zoom-Gruppe rechts: die darf in sich umbrechen, sonst ragt sie auf schmalen Handys über den Rand */
+	.werkzeug > .rechts { flex-shrink: 1; min-width: 0; }
 	.klapp-knopf { min-width: 8.2em; }
 	.suche small { min-width: 2.6em; }
 	.werkzeug button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-	.trenner { width: 2px; align-self: stretch; margin: .2rem .15rem; background: var(--pergament-rand); border-radius: 2px; }
+	.trenner { width: 2px; align-self: stretch; margin: .2rem .15rem; background: var(--rand-hell); }
 	.rechts { margin-left: auto; gap: .35rem; align-items: center; }
-	.zoom { min-width: 3.2em; text-align: center; color: var(--tinte-blass); }
+	.zoom { min-width: 3.2em; text-align: center; color: var(--text-blass); }
 	.suche { display: inline-flex; align-items: center; gap: .3rem; }
-	.suche input { width: 11rem; padding: .25em .5em; }
-	.punkt { display: inline-block; width: .9em; height: .9em; border-radius: 50%; border: 1.5px solid var(--tinte); vertical-align: -.1em; }
+	.suche input { width: 11rem; padding: .15em .5em; }
+	.punkt { display: inline-block; width: .9em; height: .9em; border-radius: 1px; border: 2px solid var(--rand); vertical-align: -.1em; }
 
 	/* Aufklapp-Menüs */
 	.aufklapp { position: relative; display: inline-block; }
 	.menue {
 		position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
-		background: var(--pergament-hell, #fbf3df);
-		border: 2.5px solid #5a3d22; border-radius: 10px;
-		box-shadow: 4px 5px 0 rgba(90, 61, 34, .45);
+		background: var(--weiss);
+		border: 2px solid var(--rand); border-radius: var(--radius);
+		box-shadow: 4px 4px 0 rgba(0, 0, 0, .25);
 		padding: .5rem;
 		animation: auftauchen .18s ease-out;
 	}
@@ -1126,16 +1128,17 @@
 	.menue.symbole { display: grid; grid-template-columns: repeat(5, 2.5rem); gap: .25rem; }
 	.menue.liste { display: flex; flex-direction: column; gap: .25rem; min-width: 9rem; }
 	.wahl {
-		background: transparent; color: var(--tinte); box-shadow: none; border: 2px solid transparent;
-		border-radius: 8px; padding: .35rem .2rem; font-family: var(--schrift); font-size: 1.15rem;
+		background: transparent; color: var(--text); box-shadow: none; text-shadow: none; border: 2px solid transparent;
+		border-radius: var(--radius); padding: .35rem .2rem; font-family: var(--schrift); font-size: 1.15rem;
 		display: flex; flex-direction: column; align-items: center; gap: .35rem;
 	}
-	.wahl:hover { background: rgba(255, 211, 77, .35); transform: none; }
-	.wahl.an { border-color: var(--siegel); background: rgba(255, 211, 77, .25); }
+	.wahl:hover { background: var(--flaeche-2); }
+	.wahl.an { border-color: var(--gruen); background: var(--gruen-blass); }
 	.wahl small { font-size: .7rem; }
 	.wahl.zeile { flex-direction: row; justify-content: flex-start; gap: .6rem; font-size: 1rem; }
-	.farbe { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--tinte-blass); box-shadow: none; }
-	.farbe.an { outline: 3px solid var(--siegel); outline-offset: 1px; }
+	.farbe { width: 28px; height: 28px; padding: 0; border-radius: var(--radius); border: 2px solid var(--rand); box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .15); }
+	/* Ring als Schatten statt outline, damit der blaue Fokus-Rahmen sichtbar bleibt */
+	.farbe.an { box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .15), 0 0 0 2px var(--weiss), 0 0 0 5px var(--gruen); }
 	.eigene { grid-column: span 6; display: flex; align-items: center; gap: .4rem; font-size: .9rem; cursor: pointer; }
 	.eigene input { width: 3rem; height: 1.8rem; padding: 0; border: none; background: none; cursor: pointer; }
 
@@ -1143,32 +1146,34 @@
 		position: relative;
 		height: 68vh; min-height: 420px;
 		overflow: clip;
-		border-radius: 10px;
-		border: 3px solid var(--pergament-rand);
+		border-radius: var(--radius);
+		border: 2px solid var(--rand);
 		cursor: grab;
 		touch-action: none;
 		user-select: none;
-		background-color: #f8ecd0;
+		/* helles Block-Raster */
+		background-color: #f7f8f9;
 		background-image:
-			radial-gradient(circle, rgba(110, 80, 40, .25) 1.2px, transparent 1.5px);
-		box-shadow: inset 0 0 40px rgba(140, 95, 40, .35);
+			linear-gradient(rgba(30, 30, 31, .06) 1px, transparent 1px),
+			linear-gradient(90deg, rgba(30, 30, 31, .06) 1px, transparent 1px);
+		background-size: 32px 32px;
+		box-shadow: inset 3px 3px 0 rgba(0, 0, 0, .06);
 	}
-	.flaeche:focus { outline: none; box-shadow: inset 0 0 40px rgba(140, 95, 40, .35), 0 0 0 3px var(--gold); }
+	.flaeche:focus { outline: none; box-shadow: inset 3px 3px 0 rgba(0, 0, 0, .06), 0 0 0 3px var(--fokus); }
 	.flaeche.ziehen { cursor: grabbing; }
 	.welt { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 	.linien { position: absolute; overflow: visible; left: 0; top: 0; width: 1px; height: 1px; }
 	.linien path {
-		fill: none; stroke: #5a3d22; stroke-width: 3; stroke-linecap: round;
-		stroke-dasharray: 1 7; /* Tintenpunkte */
+		fill: none; stroke: #6b6e74; stroke-width: 3; stroke-linecap: square;
 	}
 	.gleiten .knoten { transition: left .4s ease, top .4s ease, box-shadow .15s, scale .15s; }
 
 	/* ---------- Aussehen der Ideen (gilt auch für die kleinen Muster im Form-Menü) ---------- */
 	.look {
 		background: var(--farbe);
-		border: 2.5px solid #5a3d22;
-		border-radius: 14px 8px 14px 8px;
-		box-shadow: 3px 4px 0 rgba(90, 61, 34, .55);
+		border: 2px solid var(--rand);
+		border-radius: 6px;
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14), 3px 3px 0 rgba(0, 0, 0, .28);
 		padding: .55em .95em;
 	}
 	.look.f-kasten { border-radius: 3px; }
@@ -1177,20 +1182,20 @@
 	.look.f-klecks { border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%; padding: .9em 1.3em; }
 	.look.f-zettel {
 		border-radius: 2px; border-width: 1px; rotate: -2deg;
-		box-shadow: 2px 6px 8px rgba(90, 61, 34, .45);
+		box-shadow: 3px 3px 0 rgba(0, 0, 0, .28);
 		padding-top: .9em;
 	}
 	.look.f-zettel::before { content: '📌'; position: absolute; top: -.75em; left: 50%; translate: -50% 0; font-size: .9em; }
 	.look.f-rolle {
 		border-radius: 4px; border-width: 2.5px 9px; border-style: solid double;
-		background: linear-gradient(90deg, rgba(90, 61, 34, .25), transparent 14%, transparent 86%, rgba(90, 61, 34, .25)), var(--farbe);
+		background: linear-gradient(90deg, rgba(0, 0, 0, .18), transparent 14%, transparent 86%, rgba(0, 0, 0, .18)), var(--farbe);
 		padding: .55em 1.2em;
 	}
 	.look.f-text { background: transparent; border-color: transparent; box-shadow: none; font-weight: bold; padding: .3em .5em; }
 	/* Formen mit Ecken: Rand und Füllung als zwei ausgeschnittene Flächen hintereinander */
 	.look.f-raute, .look.f-sechseck, .look.f-wappen {
 		background: transparent; border-color: transparent; box-shadow: none;
-		filter: drop-shadow(3px 4px 0 rgba(90, 61, 34, .55));
+		filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, .28));
 	}
 	.look.f-raute { --form: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); padding: 1.5em 2.3em; }
 	.look.f-sechseck { --form: polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%); padding: .7em 1.7em; }
@@ -1199,8 +1204,8 @@
 	.look.f-raute::after, .look.f-sechseck::after, .look.f-wappen::after {
 		content: ''; position: absolute; z-index: -1; clip-path: var(--form);
 	}
-	.look.f-raute::before, .look.f-sechseck::before, .look.f-wappen::before { inset: -2.5px; background: #5a3d22; }
-	.look.f-raute::after, .look.f-sechseck::after, .look.f-wappen::after { inset: 1.5px; background: var(--farbe); }
+	.look.f-raute::before, .look.f-sechseck::before, .look.f-wappen::before { inset: -2px; background: var(--rand); }
+	.look.f-raute::after, .look.f-sechseck::after, .look.f-wappen::after { inset: 2px; background: var(--farbe); }
 
 	.muster {
 		position: relative; isolation: isolate; display: inline-block;
@@ -1224,30 +1229,31 @@
 	.knoten .txt { white-space: pre-wrap; }
 	.knoten .symbol { margin-right: .3em; }
 	.knoten:hover { scale: 1.04; }
-	.knoten.gewaehlt { box-shadow: 0 0 0 4px var(--gold), 3px 4px 0 rgba(90, 61, 34, .55); }
-	.knoten.gewaehlt.f-zettel { box-shadow: 0 0 0 4px var(--gold), 2px 6px 8px rgba(90, 61, 34, .45); }
-	.knoten.gewaehlt.f-text { box-shadow: none; outline: 3px dashed var(--gold); }
+	.knoten.gewaehlt { box-shadow: 0 0 0 2px var(--weiss), 0 0 0 5px var(--gruen), 3px 3px 0 5px rgba(0, 0, 0, .2); }
+	.knoten.gewaehlt.f-zettel { box-shadow: 0 0 0 2px var(--weiss), 0 0 0 5px var(--gruen), 3px 3px 0 rgba(0, 0, 0, .28); }
+	.knoten.gewaehlt.f-text { box-shadow: none; outline: 3px dashed var(--gruen); }
 	.knoten.gewaehlt.f-raute, .knoten.gewaehlt.f-sechseck, .knoten.gewaehlt.f-wappen {
 		box-shadow: none;
-		filter: drop-shadow(0 0 3px var(--gold)) drop-shadow(0 0 3px var(--gold)) drop-shadow(3px 4px 0 rgba(90, 61, 34, .55));
+		filter: drop-shadow(0 0 2px var(--gruen)) drop-shadow(0 0 2px var(--gruen)) drop-shadow(3px 3px 0 rgba(0, 0, 0, .28));
 	}
 	.knoten.mitte {
-		font-family: var(--schrift-titel);
+		font-family: var(--schrift-titel); font-weight: 600;
 		font-size: calc(1.35rem * var(--g, 1));
 		min-width: 140px;
 	}
-	.knoten.mitte.f-rund { border-radius: 50%; border: 4px double #5a3d22; padding: 1em 1.4em; }
-	.knoten.treffer { animation: leuchten 1.2s ease-in-out infinite alternate; }
-	.knoten.ziel { scale: 1.12; outline: 3px dashed var(--siegel); outline-offset: 5px; }
+	.knoten.mitte.f-rund { border-radius: 4px; border-width: 3px; padding: .9em 1.4em; box-shadow: inset 4px 4px 0 rgba(255, 255, 255, .35), inset -4px -4px 0 rgba(0, 0, 0, .18), 4px 4px 0 rgba(0, 0, 0, .3); }
+	/* fester Schein als Rückfall, falls Animationen abgeschaltet sind */
+	.knoten.treffer { filter: drop-shadow(0 0 6px #ffb700) drop-shadow(0 0 3px #ffb700); animation: leuchten 1.2s ease-in-out infinite alternate; }
+	.knoten.ziel { scale: 1.12; outline: 3px dashed var(--gruen); outline-offset: 5px; }
 	.ziel-hinweis {
 		position: absolute; top: -2.1em; left: 50%; translate: -50% 0; white-space: nowrap;
-		font-size: .75rem; background: var(--siegel); color: white; padding: .1em .6em; border-radius: 999px;
+		font-size: .75rem; background: var(--gruen); color: white; padding: .1em .6em; border: 2px solid var(--rand); border-radius: var(--radius);
 	}
 	.zu {
 		position: absolute; right: -.9em; bottom: -.7em;
 		min-width: 1.9em; padding: .1em .35em; font-size: .7rem; line-height: 1.3;
-		border-radius: 999px; border: 2px solid #5a3d22;
-		background: var(--gold); color: var(--tinte); box-shadow: 1px 2px 0 rgba(90, 61, 34, .55);
+		border-radius: var(--radius); border: 2px solid var(--rand); text-shadow: none;
+		background: var(--gold); color: var(--text); box-shadow: 2px 2px 0 rgba(0, 0, 0, .3);
 	}
 	.knoten textarea {
 		width: 190px; border: none; background: rgba(255,255,255,.7);
@@ -1255,26 +1261,38 @@
 	}
 	.meldung {
 		position: absolute; top: .6rem; left: 50%; translate: -50% 0; z-index: 20;
-		background: var(--siegel); color: white; padding: .3em 1em; border-radius: 999px;
+		background: var(--rot); color: white; padding: .3em 1em; border: 2px solid var(--rand); border-radius: var(--radius);
+		box-shadow: 3px 3px 0 rgba(0, 0, 0, .25);
 		max-width: 90%; text-align: center;
 	}
-	.meldung.ok { background: #3f6b34; }
+	.meldung.ok { background: var(--gruen); }
 	.hilfe {
 		position: absolute; bottom: .4rem; right: .6rem;
-		font-size: .8rem; color: var(--tinte-blass); background: rgba(250, 240, 215, .85);
-		padding: .15em .6em; border-radius: 6px; pointer-events: none;
+		font-size: .8rem; color: var(--text-blass); background: rgba(255, 255, 255, .88);
+		padding: .15em .6em; border-radius: var(--radius); pointer-events: none;
 	}
 	.hilfe-tafel {
 		position: absolute; top: .8rem; right: .8rem; z-index: 25; max-width: 30rem;
+		max-height: calc(100% - 1.6rem); overflow-y: auto; overscroll-behavior: contain;
 		padding: .8rem 1.1rem; cursor: auto; user-select: text; font-size: .92rem;
 	}
 	.hilfe-tafel h3 { margin: 0 0 .3rem; }
 	.hilfe-tafel ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
 	.schliessen { position: absolute; top: .3rem; right: .4rem; }
 	kbd {
-		font-family: inherit; font-size: .85em; padding: 0 .35em; border-radius: 4px;
-		border: 1.5px solid #5a3d22; background: #fffaf0; box-shadow: 0 2px 0 #5a3d22;
+		font-family: inherit; font-size: .85em; padding: 0 .35em; border-radius: var(--radius);
+		border: 2px solid var(--rand); background: var(--weiss); box-shadow: 0 2px 0 var(--rand);
 	}
 	@keyframes auftauchen { from { scale: .3; opacity: 0; } to { scale: 1; opacity: 1; } }
+
+	/* Handy: Menüs über die ganze Breite der Leiste, damit nichts über den Rand ragt */
+	@media (max-width: 600px) {
+		.werkzeug { position: relative; }
+		.aufklapp { position: static; }
+		.menue { left: 0; right: 0; max-width: 100%; }
+		.menue.formen { grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); }
+		.menue.symbole { grid-template-columns: repeat(auto-fill, 2.5rem); }
+		.hilfe-tafel { left: .8rem; }
+	}
 	@keyframes leuchten { from { filter: drop-shadow(0 0 0 #ffd34d); } to { filter: drop-shadow(0 0 10px #ffb700) drop-shadow(0 0 4px #ffb700); } }
 </style>

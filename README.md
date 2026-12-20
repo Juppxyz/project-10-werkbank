@@ -1,23 +1,23 @@
 # ⚒️ Werkbank
 
-Die interne Plattform unserer Modpack-Gilde: Mindmaps, Aufgaben-Brett und Abteilungen.
+Die interne Plattform für unser Modpack-Team: Mindmaps, Aufgaben-Brett und Abteilungen. Im Block-Look, angelehnt an das Minecraft-Inventar.
 Anmeldung nur über Discord und nur mit Einladung.
 
 ## Was kann sie (Version 0.3)?
 
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
-- **Abteilungen** mit Wappen (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
+- **Abteilungen** mit eigenem Block-Symbol (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
 - **Mindmaps** pro Abteilung, entweder *gemeinsam* (alle Mitglieder bearbeiten) oder *persönlich* (nur du bearbeitest, alle lesen). Änderungen der anderen erscheinen nach ein paar Sekunden von selbst.
 - **Mindmap-Editor**: Doppelklick bearbeitet den Text, Rückgängig/Wiederholen (Strg+Z / Strg+Y), Formen, Farben, Größen und Symbole, Ideen per Ziehen an andere hängen, Äste einklappen, Kopieren/Einfügen (auch eingerückte Listen aus ChatGPT oder Claude), Aufräumen, Suche. Die Hilfe-Tafel in der Karte zeigt alle Tastenkürzel.
 - **Chronik**: Neben jeder Mindmap steht live, wer wann was gemacht hat (Idee angelegt, umbenannt, verschoben, umgefärbt, umgehängt, eingefügt, gelöscht). Auf der Abteilungsseite gibt es die Chronik aller Karten, auch gelöschter.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
-- **Gefährten-Seite** mit allen Mitgliedern.
-- **Admin-Bereich („Thronsaal“)**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute verbannen (kommen auch mit neuer Einladung nicht mehr rein) und begnadigen.
+- **Team-Seite** mit allen Mitgliedern und ihrer Stufe (Holz bis Diamant, nach erledigten Aufgaben).
+- **Admin-Bereich**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute sperren (kommen auch mit neuer Einladung nicht mehr rein) und entsperren.
 
 ### Schutz gegen Bots und Unfug
 
 - Ohne Einladung oder Eintrag in `ADMIN_DISCORD_IDS` kommt niemand rein, auch nicht mit Discord-Konto.
-- Einladungslinks gelten einmal und 7 Tage. Wer verbannt wird, kommt auch mit neuem Link nicht zurück.
+- Einladungslinks gelten einmal und 7 Tage. Wer gesperrt wird, kommt auch mit neuem Link nicht zurück.
 - Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person.
 - Cookies nur über HTTPS und nur für genau diese Subdomain (`__Host-`), Content-Security-Policy, HSTS, keine Einbettung in fremde Seiten, keine Suchmaschinen.
 
@@ -28,7 +28,7 @@ Anmeldung nur über Discord und nur mit Einladung.
 | Allgemein | alle | alle |
 | andere Abteilung | alle | Mitglieder der Abteilung + Admin (Beitritt auf Anfrage) |
 | persönliche Mindmap | alle | nur Besitzer |
-| Thronsaal | Admin | Admin |
+| Admin-Bereich | Admin | Admin |
 
 Die Regeln stehen an einer Stelle: `src/lib/server/rechte.js`.
 
@@ -60,7 +60,7 @@ nano Caddyfile       # Subdomain eintragen
 docker compose up -d --build
 ```
 
-Fertig. Unter `https://project-10.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Thronsaal** Einladungen erstellen und per Discord verschicken.
+Fertig. Unter `https://project-10.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Admin-Bereich** Einladungen erstellen und per Discord verschicken.
 
 > Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen. Wichtig: Der Proxy muss die echte Besucher-IP mitschicken, bei nginx mit `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (sonst teilen sich alle Besucher eine Login-Bremse).
 

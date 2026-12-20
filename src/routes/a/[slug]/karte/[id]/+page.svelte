@@ -11,7 +11,7 @@
 
 <svelte:head><title>{data.map.title} · Werkbank</title></svelte:head>
 
-<div class="pergament rahmen">
+<div class="panel rahmen">
 	<div class="reihe kopf">
 		<a href="/a/{data.department.slug}" class="blass">← alle Karten</a>
 		<h2>🗺️ {data.map.title}</h2>
@@ -19,10 +19,10 @@
 		{#if !data.canEditMap}<span class="lesen">👀 nur lesen</span>{/if}
 		<span style="flex:1"></span>
 		<button class="holz klein" onclick={() => (chronikOffen = !chronikOffen)} aria-expanded={chronikOffen}>
-			📜 Chronik {chronikOffen ? 'zuklappen' : 'aufklappen'}
+			🕘 Chronik {chronikOffen ? 'ausblenden' : 'einblenden'}
 		</button>
 	</div>
-	<div class={['inhalt', { offen: chronikOffen }]}>
+	<div class="inhalt">
 		<div class="karte">
 			{#key data.map.id}
 				<Mindmap
@@ -35,7 +35,7 @@
 		</div>
 		{#if chronikOffen}
 			<aside class="seite">
-				<h3>📜 Chronik</h3>
+				<h3>🕘 Chronik</h3>
 				<p class="blass klein">Wer hat wann was gemacht (letzte 50 Einträge).</p>
 				<Chronik eintraege={chronik} />
 			</aside>
@@ -47,20 +47,20 @@
 	.rahmen { border-top-left-radius: 0; padding: 1rem; }
 	.kopf { margin-bottom: .6rem; }
 	.kopf h2 { margin: 0; }
-	.lesen { background: var(--gold-hell); padding: .1em .6em; border-radius: 999px; font-size: .9rem; }
-	.inhalt { display: grid; grid-template-columns: 1fr; gap: 1rem; }
-	.inhalt.offen { grid-template-columns: minmax(0, 1fr) 280px; }
+	.lesen { background: var(--gold-hell); border: 2px solid var(--rand); border-radius: var(--radius); padding: .05em .6em; font-size: .85rem; font-weight: 600; }
+	/* Chronik unter der Karte, damit die Werkzeugleiste der Mindmap die volle Breite hat */
+	.inhalt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 	.karte { min-width: 0; }
 	.seite {
-		max-height: calc(68vh + 3.2rem); overflow-y: auto;
-		background: rgba(255, 250, 235, .55);
-		border: 2px solid var(--pergament-rand); border-radius: 10px;
+		max-height: 22rem; overflow-y: auto;
+		background: var(--flaeche-2);
+		border: 2px solid var(--rand); border-radius: var(--radius);
+		box-shadow: inset 2px 2px 0 rgba(0, 0, 0, .08);
 		padding: .6rem .8rem;
 	}
 	.seite h3 { margin: 0; }
 	.klein { font-size: .85rem; margin: .2rem 0 .4rem; }
 	@media (max-width: 900px) {
-		.inhalt.offen { grid-template-columns: 1fr; }
 		.seite { max-height: 40vh; }
 	}
 </style>

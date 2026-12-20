@@ -43,7 +43,7 @@ export async function handle({ event, resolve }) {
 		}
 		// Spam-Bremse: höchstens 120 Änderungen pro Minute und Person
 		if (user && rateLimited('schreiben:' + user.id, 120)) {
-			return new Response('Langsam, Reisender! Zu viele Änderungen auf einmal.', { status: 429 });
+			return new Response('Langsam! Zu viele Änderungen auf einmal. Warte kurz.', { status: 429 });
 		}
 	}
 

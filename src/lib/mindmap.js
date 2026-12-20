@@ -10,7 +10,7 @@ export const FORMEN = [
 	{ id: 'klecks', name: 'Klecks', zeichen: '☁' },
 	{ id: 'raute', name: 'Raute', zeichen: '◆' },
 	{ id: 'sechseck', name: 'Sechseck', zeichen: '⬢' },
-	{ id: 'wappen', name: 'Wappen', zeichen: '🛡' },
+	{ id: 'wappen', name: 'Schild', zeichen: '🛡' },
 	{ id: 'zettel', name: 'Zettel', zeichen: '📌' },
 	{ id: 'rolle', name: 'Schriftrolle', zeichen: '📜' },
 	{ id: 'text', name: 'Nur Text', zeichen: 'Aa' }
@@ -27,7 +27,8 @@ export const GROESSEN = [
 /** Symbole (Sticker), die vor dem Text stehen. Leer = kein Symbol. */
 export const SYMBOLE = [
 	'⭐', '❗', '❓', '✅', '💡', '🔥', '⚔️', '🛡️', '🧪', '🔮', '🐉', '🧙',
-	'⚙️', '🔧', '⚡', '🔋', '💎', '💰', '🌲', '🏰', '📜', '🗝️', '🎨', '🎵'
+	'⚙️', '🔧', '⚡', '🔋', '💎', '💰', '🌲', '🏰', '📜', '🗝️', '🎨', '🎵',
+	'⛏️', '🧱', '🧨', '🍖', '🪓'
 ];
 
 /** Farben zum schnellen Anklicken (eigene Farben gehen über den Farbwähler). */

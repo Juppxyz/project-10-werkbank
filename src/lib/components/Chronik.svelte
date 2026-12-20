@@ -29,7 +29,7 @@
 	.chronik { list-style: none; padding: 0; margin: 0; }
 	li {
 		display: flex; gap: .5rem; align-items: flex-start;
-		padding: .45rem 0; border-bottom: 1px dashed var(--pergament-rand);
+		padding: .45rem 0; border-bottom: 2px solid var(--rand-hell);
 		font-size: .95rem; line-height: 1.3;
 		animation: einrollen .3s ease-out;
 	}

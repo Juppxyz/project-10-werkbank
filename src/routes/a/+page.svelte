@@ -1,6 +1,6 @@
 <script>
 	import { enhance } from '$app/forms';
-	import Wappen from '#lib/components/Wappen.svelte';
+	import Block from '#lib/components/Block.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	let { data, form } = $props();
 	const leuteVon = (id) => data.members.filter((m) => m.department_id === id);
@@ -10,14 +10,14 @@
 
 <svelte:head><title>Abteilungen · Werkbank</title></svelte:head>
 
-<h1 class="banner">Die Abteilungen der Gilde</h1>
-{#if form?.fehler}<p class="pergament fehler">⚠️ {form.fehler}</p>{/if}
+<h1 class="seitentitel">Abteilungen</h1>
+{#if form?.fehler}<p class="fehler">⚠️ {form.fehler}</p>{/if}
 
 <div class="raster">
 	{#each data.departments as d (d.id)}
-		<div class="pergament abt">
+		<div class="panel abt">
 			<a href="/a/{d.slug}" class="oben">
-				<Wappen color={d.color} emoji={d.emoji} size={70} />
+				<Block color={d.color} emoji={d.emoji} size={60} />
 				<div>
 					<h2>{d.name}</h2>
 					<p class="blass">{d.description}</p>
@@ -43,13 +43,13 @@
 			{:else}
 				<form method="POST" action="?/anfragen" use:enhance>
 					<input type="hidden" name="id" value={d.id} />
-					<button class="gold klein">⚔️ {data.user.role === 'admin' ? 'Beitreten' : 'Beitritt anfragen'}</button>
+					<button class="gold klein">＋ {data.user.role === 'admin' ? 'Beitreten' : 'Beitritt anfragen'}</button>
 				</form>
 			{/if}
 
 			{#if data.darfBestaetigen.includes(d.id) && anfragenVon(d.id).length}
 				<div class="anfragen">
-					<b>📯 Möchten beitreten:</b>
+					<b>🔔 Möchten beitreten:</b>
 					{#each anfragenVon(d.id) as r (r.id)}
 						<div class="reihe">
 							<Avatar user={r} size={24} /> <span>{r.name}</span>
@@ -57,12 +57,12 @@
 							<form method="POST" action="?/bestaetigen" use:enhance>
 								<input type="hidden" name="id" value={d.id} />
 								<input type="hidden" name="user_id" value={r.id} />
-								<button class="gold klein" title="Aufnehmen">✓</button>
+								<button class="gold klein" title="Aufnehmen" aria-label="{r.name} aufnehmen">✓</button>
 							</form>
 							<form method="POST" action="?/ablehnen" use:enhance>
 								<input type="hidden" name="id" value={d.id} />
 								<input type="hidden" name="user_id" value={r.id} />
-								<button class="leise" title="Ablehnen">✖</button>
+								<button class="leise" title="Ablehnen" aria-label="{r.name} ablehnen">✖</button>
 							</form>
 						</div>
 					{/each}
@@ -74,14 +74,18 @@
 
 <style>
 	.oben { display: flex; gap: 1rem; text-decoration: none; color: inherit; }
+	/* nur der Block hebt sich, weil der Kopf ein Link ist */
+	.oben :global(.block) { transition: transform .12s; }
+	.oben:hover :global(.block) { transform: translateY(-3px); }
 	.oben h2 { margin: .2rem 0; }
-	.abt { transition: transform .2s; display: flex; flex-direction: column; }
+	.abt { display: flex; flex-direction: column; }
 	.abt > .leute { margin-top: auto; padding-top: .8rem; }
-	.abt:hover { transform: rotate(-.6deg); }
+	/* Abteilung ohne Mitglieder: keine leere Zeile */
+	.abt > .leute:empty { display: none; }
+	.abt > .leute:empty + * { margin-top: auto; }
 	.leute { margin: .8rem 0; min-height: 28px; gap: .25rem; }
 	.klein { font-size: .9rem; margin: 0; }
 	form { margin: 0; }
-	.anfragen { margin-top: .8rem; padding: .6rem; border: 2px dashed var(--gold); border-radius: 8px; background: rgba(243, 207, 106, .2); }
+	.anfragen { margin-top: .8rem; padding: .6rem .7rem; border: 2px solid var(--rand); border-radius: var(--radius); background: var(--gold-hell); }
 	.anfragen .reihe { margin-top: .4rem; gap: .4rem; }
-	.fehler { color: var(--siegel); padding: .6rem 1rem; }
 </style>

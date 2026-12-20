@@ -2,6 +2,10 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-node';
 
 export default {
+	build: {
+		// Schriften nie als data:-URL einbetten, die CSP erlaubt Schriften nur von der Werkbank selbst
+		assetsInlineLimit: (datei) => (/\.(woff2?|ttf|otf)$/.test(datei) ? false : undefined)
+	},
 	plugins: [
 		sveltekit({
 			adapter: adapter(),

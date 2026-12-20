@@ -21,19 +21,20 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 | `src/routes/auth/` | Discord-Login (und Dev-Login, nur mit `DEV_LOGIN=true`) |
 | `src/routes/api/` | JSON-Schnittstellen für Mindmap und Aufgaben |
 | `src/routes/a/[slug]/` | Seite einer Abteilung (Mindmaps, Aufgaben) |
-| `src/routes/admin/` | Thronsaal (nur Admin) |
-| `src/lib/components/` | Mindmap, Board (Kanban), Wappen, Avatar |
+| `src/routes/admin/` | Admin-Bereich (nur Admin) |
+| `src/lib/components/` | Mindmap, Board (Kanban), Block (Abteilungs-Kachel), Logo, Avatar, Chronik |
 | `src/lib/mindmap.js` | Listen für die Mindmap (Formen, Größen, Symbole, Farben) plus Prüf-Funktionen für den Server. Neue Form oder neues Symbol nur hier ergänzen. |
 | `src/lib/server/chronik.js`, `src/lib/chronik.js` | Chronik: `eintragen()` auf dem Server, Sätze und Symbole für die Anzeige. Neue Änderungsart = Fall in `chronikSatz` plus Symbol. |
-| `src/app.css` | Fantasy-Design: Farben, Pergament, Knöpfe, Banner |
+| `src/app.css` | Design: Farb-Variablen, Panels, Knöpfe, Formularfelder, Marken |
 
 ## Regeln
 
-1. **Sicherheit:** Jede Aktion, die Daten ändert, prüft im Server-Code die Rechte (`rechte.js`). Nie nur im Browser prüfen. Auch jede `load`-Funktion einer geschützten Seite prüft selbst (wie `istAdmin` im Thronsaal). Texte von Nutzern nie mit `{@html}` ausgeben. JSON in API-Routen mit `leseJson()` lesen.
+1. **Sicherheit:** Jede Aktion, die Daten ändert, prüft im Server-Code die Rechte (`rechte.js`). Nie nur im Browser prüfen. Auch jede `load`-Funktion einer geschützten Seite prüft selbst (wie `istAdmin` im Admin-Bereich). Texte von Nutzern nie mit `{@html}` ausgeben. JSON in API-Routen mit `leseJson()` lesen.
    Knoten nie per Kaskade löschen lassen: vorher `detachNodes()` aus `db.js` aufrufen (sonst „triggers nested too deep" bei tiefen Ästen).
    Remote-Funktionen (`*.remote.js`) müssen `locals.user` und die Rolle selbst prüfen; `route.id` ist dort nicht vertrauenswürdig.
    Externe Weiterleitungen brauchen in SvelteKit 3 `redirect(302, url, { external: ['https://…'] })`.
-2. **Design:** verspielt, Fantasy (Pergament, Wappen, Wachssiegel, Holz). Vorhandene Klassen nutzen: `.pergament`, `.banner`, `.reihe`, `.raster`, `.blass`; Knöpfe: `button` (Siegel-rot), `.gold`, `.holz`, `.klein`, `.leise`. Farben als CSS-Variablen in `app.css`.
+2. **Design:** Block-Look wie ein Minecraft-Inventar, aber aufgeräumt: dunkler Stein-Hintergrund, helle Panels mit harter Kante (`border: 2px solid var(--rand)`, kleiner Radius, harte Schatten ohne Unschärfe), Pixel-Schrift (`--schrift-titel`, Pixelify Sans) nur für Überschriften, Knöpfe und Zahlen, sonst Inter (`--schrift`). Kein Mittelalter (kein Pergament, keine Wappen, keine Wörter wie Gilde oder Thronsaal).
+   Vorhandene Klassen nutzen: `.panel` (heller Block), `.seitentitel` (weiße Überschrift auf dunklem Grund), `.reihe`, `.raster`, `.blass`, `.marke`, `.liste.punkte`; Knöpfe: `button` (grün, Hauptaktion), `.holz` (grau, Zweitaktion), `.gefahr` (rot, Löschen), `.leise` (ohne Rahmen), `.klein`. Fehlermeldungen: `<p class="fehler">`. Schatten nur über `var(--schatten)` (Panels) und `var(--schatten-klein)` (Karten, Kacheln), Licht immer von oben links. Farben nur über die Variablen in `app.css` (`--gruen`, `--rot`, `--flaeche`, `--rand`, `--text` …), nie hart in Komponenten. Die alten Namen (`--pergament`, `--siegel`, `.pergament`, `.banner`) gibt es nur noch als Umleitung, nicht mehr verwenden.
 3. **Sprache:** Oberfläche und Code-Kommentare auf Deutsch.
 4. **Klein bleiben:** kein Framework-Wechsel, keine großen neuen Abhängigkeiten ohne Rückfrage.
 5. **Testen:** `DEV_LOGIN=true npm run dev`, dann im Browser ausprobieren. `npm run build` muss ohne Fehler durchlaufen.

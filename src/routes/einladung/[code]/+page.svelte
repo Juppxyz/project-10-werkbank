@@ -1,20 +1,20 @@
 <script>
-	import Wappen from '#lib/components/Wappen.svelte';
+	import Block from '#lib/components/Block.svelte';
 	let { data } = $props();
 </script>
 
 <svelte:head><title>Einladung · Werkbank</title></svelte:head>
 
 <div class="tor">
-	<div class="pergament brief">
+	<div class="panel brief">
 		{#if data.ok}
-			<Wappen color="#a4262c" emoji="✉️" size={80} />
-			<h1>Du bist geladen!</h1>
-			<p>Die Gilde der Werkbank heißt dich willkommen. Melde dich mit Discord an, um deinen Platz einzunehmen.</p>
-			<a class="knopf" href="/auth/discord" data-sveltekit-reload>Mit Discord eintreten</a>
+			<Block color="var(--gruen)" emoji="✉️" size={72} />
+			<h1>Du bist eingeladen!</h1>
+			<p>Willkommen in der Werkbank. Melde dich mit Discord an, dann bist du dabei.</p>
+			<a class="knopf" href="/auth/discord" data-sveltekit-reload>Mit Discord anmelden</a>
 		{:else}
-			<Wappen color="#6d5640" emoji="🕸️" size={80} />
-			<h1>Verstaubt…</h1>
+			<Block color="var(--stein-dunkel)" emoji="🕸️" size={72} />
+			<h1>Abgelaufen</h1>
 			<p>Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einer neuen.</p>
 		{/if}
 	</div>

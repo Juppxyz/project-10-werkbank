@@ -3,7 +3,7 @@
 	let { data } = $props();
 </script>
 
-<div class="pergament tafel">
+<div class="panel tafel">
 	<Board
 		tasks={data.tasks}
 		users={data.users}
