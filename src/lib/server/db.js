@@ -173,6 +173,14 @@ const migrations = [
 	CREATE INDEX nodes_parent ON nodes(parent_id);
 	CREATE INDEX nodes_map ON nodes(map_id);
 	CREATE INDEX nodes_upd ON nodes(updated_by);
+	`,
+	// 6: Neuer Look: „Allgemein“ bekommt die Weltkugel (Oberwelt) statt der Burg.
+	// Nur wenn noch die alte Vorgabe drin steht; was der Admin selbst geändert hat, bleibt.
+	`
+	UPDATE nodes SET text = '🌍 Allgemein'
+		WHERE parent_id IS NULL AND text = '🏰 Allgemein'
+		AND map_id IN (SELECT m.id FROM maps m JOIN departments d ON d.id = m.department_id WHERE d.slug = 'allgemein' AND d.emoji = '🏰');
+	UPDATE departments SET emoji = '🌍' WHERE slug = 'allgemein' AND emoji = '🏰';
 	`
 ];
 
