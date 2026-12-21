@@ -115,9 +115,13 @@ export async function POST({ params, request, locals }) {
 		// mehrere Knoten auf einmal verschieben (z. B. ein ganzer Ast)
 		const list = Array.isArray(b.nodes) ? b.nodes.filter((n) => n && typeof n === 'object').slice(0, 2000) : [];
 		const stmt = db.prepare('UPDATE nodes SET x = ?, y = ?, updated_at = unixepoch(), updated_by = ? WHERE id = ? AND map_id = ?');
+		// dx/dy statt x/y: um so viel verschieben, vom Platz in der Datenbank aus (Ziehen eines Astes).
+		// So bleibt, was jemand anderes gerade an einer Unteridee verschoben hat.
+		const um = db.prepare('UPDATE nodes SET x = MAX(-100000, MIN(100000, x + ?)), y = MAX(-100000, MIN(100000, y + ?)), updated_at = unixepoch(), updated_by = ? WHERE id = ? AND map_id = ?');
 		let bewegt = 0; // nur Ideen dieser Karte zählen
 		db.transaction(() => {
-			for (const n of list) bewegt += stmt.run(num(n.x), num(n.y), uid, Number(n.id), map.id).changes;
+			for (const n of list)
+				bewegt += ('dx' in n ? um.run(num(n.dx), num(n.dy), uid, Number(n.id), map.id) : stmt.run(num(n.x), num(n.y), uid, Number(n.id), map.id)).changes;
 		})();
 		if (b.grund === 'karte' && bewegt) {
 			// „Neu anordnen": die ganze Karte

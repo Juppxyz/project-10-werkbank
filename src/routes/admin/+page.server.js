@@ -10,6 +10,14 @@ const slugify = (s) =>
 		.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const RESERVIERT = new Set(['neu', 'aufgaben', 'karte']);
 
+// Felder einer Abteilung so, wie sie gespeichert werden (gekürzt, Vorgaben für leere Felder)
+const SAUBER = {
+	name: (v) => String(v || '').trim().slice(0, 40),
+	emoji: (v) => String(v || '📦').trim().slice(0, 8) || '📦',
+	color: (v) => (/^#[0-9a-fA-F]{6}$/.test(String(v)) ? String(v).toLowerCase() : '#7ec8e3'),
+	description: (v) => String(v || '').trim().slice(0, 200)
+};
+
 export function load({ url, locals }) {
 	istAdmin(locals);
 	return {
@@ -101,15 +109,22 @@ export const actions = {
 	abteilung: async ({ request, locals }) => {
 		istAdmin(locals);
 		const f = await request.formData();
-		const name = String(f.get('name') || '').trim().slice(0, 40);
-		const emoji = String(f.get('emoji') || '📦').trim().slice(0, 8) || '📦';
-		const color = /^#[0-9a-fA-F]{6}$/.test(String(f.get('color'))) ? String(f.get('color')) : '#7ec8e3';
-		const description = String(f.get('description') || '').trim().slice(0, 200);
+		const name = SAUBER.name(f.get('name'));
+		const emoji = SAUBER.emoji(f.get('emoji'));
+		const color = SAUBER.color(f.get('color'));
+		const description = SAUBER.description(f.get('description'));
 		const id = Number(f.get('id') || 0);
 		if (!name) return fail(400, { fehler: 'Name fehlt.' });
 
 		if (id) {
-			db.prepare('UPDATE departments SET name = ?, emoji = ?, color = ?, description = ? WHERE id = ?').run(name, emoji, color, description, id);
+			const alt = db.prepare('SELECT * FROM departments WHERE id = ?').get(id);
+			if (!alt) return fail(404, { fehler: 'Diese Abteilung gibt es nicht (mehr).' });
+			// Nur übernehmen, was im Formular geändert wurde (vorher_… = Stand beim Laden der Seite).
+			// Was jemand anderes inzwischen gespeichert hat, bleibt so stehen.
+			const wert = (feld, neu) => (f.has('vorher_' + feld) && neu === SAUBER[feld](f.get('vorher_' + feld)) ? alt[feld] : neu);
+			db.prepare('UPDATE departments SET name = ?, emoji = ?, color = ?, description = ? WHERE id = ?').run(
+				wert('name', name), wert('emoji', emoji), wert('color', color), wert('description', description), id
+			);
 		} else {
 			const slug = slugify(name);
 			if (!slug || RESERVIERT.has(slug) || db.prepare('SELECT 1 FROM departments WHERE slug = ?').get(slug))

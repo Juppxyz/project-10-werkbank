@@ -36,6 +36,16 @@ export function canApproveJoin(user, department) {
 	return isMember(user, department.id);
 }
 
+/**
+ * Aufgabe löschen: wer sie angelegt hat, oder der Admin. Die eigenen auch dann,
+ * wenn man in der Abteilung nicht (mehr) Mitglied ist. Fremde Aufgaben schiebt man auf „Fertig“.
+ */
+export function canDeleteTask(user, task) {
+	if (!user) return false;
+	if (user.role === 'admin') return true;
+	return task.created_by != null && task.created_by === user.id;
+}
+
 /** Notiz löschen: wer sie angelegt hat und noch mitarbeiten darf, oder der Admin. */
 export function canDeletePage(user, page, department) {
 	if (!user) return false;

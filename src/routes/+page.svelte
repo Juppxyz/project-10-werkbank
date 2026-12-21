@@ -38,7 +38,7 @@
 			<ul class="liste punkte">
 				{#each data.meine as t (t.id)}
 					<li>
-						<a href="/a/{t.dep_slug}/aufgaben">{t.title}</a>
+						<a href="/a/{t.dep_slug}/aufgaben?aufgabe={t.id}">{t.title}</a>
 						<span class="marke" style="background:{t.dep_color}">{t.dep_emoji} {t.dep_name}</span>
 						<span class="blass">· {statusText[t.status]}</span>
 					</li>

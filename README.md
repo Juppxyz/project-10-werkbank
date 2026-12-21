@@ -10,7 +10,7 @@ Anmeldung nur über Discord und nur mit Einladung.
 - **Mindmaps** pro Abteilung, entweder *gemeinsam* (alle Mitglieder bearbeiten) oder *persönlich* (nur du bearbeitest, alle lesen). Änderungen der anderen erscheinen nach ein paar Sekunden von selbst.
 - **Mindmap-Editor**: Doppelklick bearbeitet den Text, Rückgängig/Wiederholen (Strg+Z / Strg+Y), Formen, Farben, Größen und Symbole, Ideen per Ziehen an andere hängen, Äste einklappen, Kopieren/Einfügen (auch eingerückte Listen aus ChatGPT oder Claude), Suche. **Aufräumen ▾ → Ganze Karte neu anordnen** verteilt alle Ideen mit etwas Abstand neu; lange Ketten (Idee unter Idee unter Idee) werden dabei in Spalten gefaltet. Die eigene Farbe aus dem Farbwähler (Pipette) merkt sich die Werkbank pro Person. Die Hilfe-Tafel in der Karte zeigt alle Tastenkürzel.
 - **Chronik**: Neben jeder Mindmap steht live, wer wann was gemacht hat (Idee angelegt, umbenannt, verschoben, umgefärbt, umgehängt, eingefügt, gelöscht). Auf der Abteilungsseite gibt es die Chronik aller Karten, auch gelöschter.
-- **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
+- **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen, Klick auf die Karte öffnet sie. Löschen darf, wer die Aufgabe angelegt hat (und der Admin).
 - **Idee wird Aufgabe**: In der Mindmap eine Idee auswählen und „⛏️ Als Aufgabe“ klicken. Die Aufgabe landet im Brett der Abteilung, die Idee bekommt ein kleines ⛏️ (✅ wenn erledigt). Von der Aufgabe kommt man mit 🗺️ zurück zur Idee.
 - **Notizen** pro Abteilung: einfache Textseiten für Regeln und Entscheidungen. Formatierung wie in Discord (`# Überschrift`, `- Punkt`, `- [ ] Häkchen`, `**fett**`, Links), mit Vorschau beim Schreiben. Speichern zwei Leute gleichzeitig, wird nichts still überschrieben: Die Seite fragt nach.
 - **Mod-Liste** für das ganze Team: Name, Version, Status (Geplant, Im Test, Drin, Raus), Link zu Modrinth oder CurseForge, GitHub-Repo, Abteilung, wer zuständig ist, eigene Kategorien (z. B. RPG, Technik, Quality of Life) und eine kurze Notiz. Beim Eintippen einer Kategorie schlägt die Werkbank die vorhandenen vor (auch bei anderer Schreibweise, Abkürzung oder Tippfehler), damit keine doppelten entstehen. Mit Filter nach Status, Abteilung und Kategorie und Suche.
@@ -34,6 +34,7 @@ Anmeldung nur über Discord und nur mit Einladung.
 | persönliche Mindmap | alle | nur Besitzer |
 | Notizen einer Abteilung | alle | wie die Abteilung; löschen nur, wer die Seite angelegt hat, + Admin |
 | Mod-Liste | alle | alle; löschen nur, wer die Mod eingetragen hat, + Admin |
+| Aufgaben | alle | wie die Abteilung; löschen nur, wer die Aufgabe angelegt hat (die eigenen immer), + Admin |
 | Admin-Bereich | Admin | Admin |
 
 Die Regeln stehen an einer Stelle: `src/lib/server/rechte.js`.

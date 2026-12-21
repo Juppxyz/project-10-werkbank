@@ -245,6 +245,32 @@ const migrations = [
 		PRIMARY KEY (mod_id, tag_id)
 	) WITHOUT ROWID;
 	CREATE INDEX mod_tag_links_tag ON mod_tag_links(tag_id);
+	`,
+	// 10: Aufgaben-Nummern nie wiederverwenden (AUTOINCREMENT, wie bei Ideen und Mods).
+	// Sonst bekommt eine neue Aufgabe die Nummer einer gerade gelöschten, und ein altes offenes
+	// Fenster oder „Rückgängig“ in der Mindmap trifft die falsche Aufgabe.
+	// Auf tasks zeigt keine andere Tabelle, darum ist DROP hier ohne Kaskaden.
+	`
+	CREATE TABLE tasks_neu (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'offen' CHECK (status IN ('offen','arbeit','fertig')),
+		assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		node_id INTEGER REFERENCES nodes(id) ON DELETE SET NULL
+	);
+	INSERT INTO tasks_neu (id, department_id, title, description, status, assignee_id, created_by, created_at, updated_at, node_id)
+		SELECT id, department_id, title, description, status, assignee_id, created_by, created_at, updated_at, node_id FROM tasks;
+	DROP TABLE tasks;
+	ALTER TABLE tasks_neu RENAME TO tasks;
+	CREATE INDEX tasks_dep ON tasks(department_id);
+	CREATE INDEX tasks_ass ON tasks(assignee_id);
+	CREATE INDEX tasks_creator ON tasks(created_by);
+	CREATE UNIQUE INDEX tasks_node ON tasks(node_id) WHERE node_id IS NOT NULL;
 	`
 ];
 

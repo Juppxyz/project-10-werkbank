@@ -3,7 +3,7 @@ import { json, error } from '@sveltejs/kit';
 import { leseJson } from '#lib/server/json.js';
 import { db } from '#lib/server/db.js';
 import { STATUS } from '#lib/server/aufgaben.js';
-import { requireEditDepartment, canEditMap } from '#lib/server/rechte.js';
+import { requireEditDepartment, canEditMap, canDeleteTask } from '#lib/server/rechte.js';
 import { eintragen } from '#lib/server/chronik.js';
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -106,7 +106,8 @@ export async function PATCH({ request, locals }) {
 export async function DELETE({ request, locals }) {
 	const body = await leseJson(request);
 	const t = loadTask(body.id);
-	requireEditDepartment(locals.user, dep(t.department_id));
+	// Löschen: die eigenen Aufgaben (auch ohne Mitgliedschaft), fremde nur der Admin
+	if (!canDeleteTask(locals.user, t)) error(403, 'Löschen darf nur, wer die Aufgabe angelegt hat (oder der Admin). Schieb sie sonst auf „Fertig“.');
 	db.prepare('DELETE FROM tasks WHERE id = ?').run(t.id);
 	return json({ ok: true });
 }

@@ -14,6 +14,16 @@
 		setTimeout(() => (kopiert = ''), 2000);
 	}
 	const frage = (text) => ({ cancel }) => { if (!confirm(text)) cancel(); };
+
+	// Abteilungs-Formulare nach dem Speichern nicht zurücksetzen: die Felder behalten, was drin steht,
+	// und neue Werte vom Server kommen trotzdem an. (Zurücksetzen hat früher Felder geleert.)
+	const ohneZuruecksetzen = () => ({ update }) => update({ reset: false });
+	// Enter in einem Feld heißt Speichern (sonst nimmt der Browser den ersten Knopf im Formular, das ✖ bei einem Mitglied)
+	function enterSpeichert(e) {
+		if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.isComposing) return;
+		e.preventDefault();
+		e.currentTarget.requestSubmit(e.currentTarget.querySelector('.speichern'));
+	}
 	const datum = (s) => new Date(s * 1000).toLocaleDateString('de-DE');
 </script>
 
@@ -104,16 +114,24 @@
 	<h2>🧱 Abteilungen</h2>
 	<div class="raster">
 		{#each data.departments as d (d.id)}
-			<form method="POST" action="?/abteilung" use:enhance class="eintrag">
+			<!-- defaultValue: falls das Formular doch einmal zurückgesetzt wird, dann auf den gespeicherten Stand (nicht leer) -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<form method="POST" action="?/abteilung" use:enhance={ohneZuruecksetzen} onkeydown={enterSpeichert} class="eintrag">
 				<input type="hidden" name="id" value={d.id} />
+				<!-- Stand beim Laden: der Server ändert nur Felder, die davon abweichen. So überschreibt ein
+				     älteres Fenster nicht, was ein anderer Admin (oder ein anderer Tab) inzwischen geändert hat. -->
+				<input type="hidden" name="vorher_emoji" value={d.emoji} />
+				<input type="hidden" name="vorher_name" value={d.name} />
+				<input type="hidden" name="vorher_color" value={d.color} />
+				<input type="hidden" name="vorher_description" value={d.description} />
 				<Block color={d.color} emoji={d.emoji} size={44} />
 				<div class="felder">
 					<div class="reihe">
-						<input name="emoji" value={d.emoji} class="emoji" maxlength="8" />
-						<input name="name" value={d.name} maxlength="40" />
-						<input type="color" name="color" value={d.color} />
+						<input name="emoji" value={d.emoji} defaultValue={d.emoji} class="emoji" maxlength="8" />
+						<input name="name" value={d.name} defaultValue={d.name} maxlength="40" />
+						<input type="color" name="color" value={d.color} defaultValue={d.color} />
 					</div>
-					<input name="description" value={d.description} maxlength="200" />
+					<input name="description" value={d.description} defaultValue={d.description} maxlength="200" />
 					{#if !d.is_general}
 						<div class="mitglieder">
 							{#each data.mitglieder.filter((m) => m.department_id === d.id) as m (m.id)}
@@ -128,7 +146,7 @@
 						</div>
 					{/if}
 					<div class="reihe">
-						<button class="holz klein">Speichern</button>
+						<button class="holz klein speichern">Speichern</button>
 						{#if !d.is_general}
 							<button class="gefahr klein" formaction="?/abteilungLoeschen"
 								onclick={(e) => { if (!confirm(`Abteilung „${d.name}" mit allen Karten, Aufgaben und Notizen löschen?`)) e.preventDefault(); }}>🗑️ Löschen</button>
@@ -138,7 +156,7 @@
 			</form>
 		{/each}
 
-		<form method="POST" action="?/abteilung" use:enhance={() => async ({ update }) => { await update(); neu = { ...LEER }; }} class="eintrag neu">
+		<form method="POST" action="?/abteilung" use:enhance={() => async ({ update, result }) => { await update(); if (result.type === 'success') neu = { ...LEER }; }} class="eintrag neu">
 			<Block color={neu.color} emoji={neu.emoji} size={44} />
 			<div class="felder">
 				<div class="reihe">

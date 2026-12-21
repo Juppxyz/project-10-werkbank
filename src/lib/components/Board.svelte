@@ -1,4 +1,4 @@
-<!-- Kanban-Board: Offen / In Arbeit / Fertig. Karten per Ziehen verschieben, Klick zum Bearbeiten. -->
+<!-- Kanban-Board: Offen / In Arbeit / Fertig. Karten per Ziehen verschieben, Klick irgendwo auf die Karte zum Bearbeiten. -->
 <script>
 	import { onMount, tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
@@ -92,8 +92,10 @@
 		else hinweis = 'Diese Aufgabe gibt es nicht mehr oder sie ist schon länger erledigt und steht nicht mehr auf dem Brett.';
 	});
 
+	let beimOeffnen = null; // so sah die Aufgabe beim Öffnen des Dialogs aus
 	async function oeffnen(t) {
 		offen = { ...t, assignee_id: t.assignee_id ?? '' };
+		beimOeffnen = { ...offen };
 		await tick(); // erst die Felder zeichnen, dann öffnen (sonst greift autofocus nicht)
 		dialog.showModal();
 	}
@@ -101,11 +103,14 @@
 	async function speichern() {
 		const t = offen;
 		dialog.close();
-		await api('PATCH', {
-			id: t.id, title: t.title, description: t.description, status: t.status,
-			assignee_id: t.assignee_id === '' ? null : Number(t.assignee_id),
-			department_id: Number(t.department_id)
-		});
+		// Nur schicken, was im Dialog geändert wurde. Sonst setzt ein älteres Brett zurück,
+		// was jemand anderes inzwischen geändert hat (Status, Zuständig, Beschreibung …).
+		const aenderung = { id: t.id };
+		for (const f of ['title', 'description', 'status', 'assignee_id', 'department_id']) if (t[f] !== beimOeffnen[f]) aenderung[f] = t[f];
+		if (Object.keys(aenderung).length === 1) return;
+		if ('assignee_id' in aenderung) aenderung.assignee_id = aenderung.assignee_id === '' ? null : Number(aenderung.assignee_id);
+		if ('department_id' in aenderung) aenderung.department_id = Number(aenderung.department_id);
+		await api('PATCH', aenderung);
 	}
 
 	async function entfernen() {
@@ -132,9 +137,13 @@
 			<h3>{s.icon} {s.name} <span class="anzahl">{karten.length}</span></h3>
 
 			{#each karten as t (t.id)}
+				<!-- Die ganze Karte öffnet beim Klick (nicht nur der Titel). Mit der Tastatur geht es über den Titel-Knopf,
+				     dessen Klick hier hochblubbert. Der Link zur Mindmap-Idee bleibt ein Link. -->
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 				<div
 				 class={['aufgabe', { 'fertig': t.status === 'fertig' }]}
 					role="listitem"
+					onclick={(e) => { if (!e.target.closest('a')) oeffnen(t); }}
 					draggable={darf(t)}
 					ondragstart={(e) => {
 						gezogen = t.id;
@@ -143,7 +152,7 @@
 					}}
 					ondragend={() => (gezogen = null)}
 				>
-					<button class="titelknopf" onclick={() => oeffnen(t)}>{t.title}</button>
+					<button class="titelknopf">{t.title}</button>
 					<div class="unten">
 						{#if !fixedDepartment}
 							<span class="marke" style="background:{t.dep_color}">{t.dep_emoji} {t.dep_name}</span>
@@ -220,16 +229,24 @@
 					</select>
 				</label>
 			</div>
+			{#if editierbar && !offen.darf_loeschen}
+				<p class="blass klein loeschhinweis">{offen.created_by_name ? `Löschen kann nur ${offen.created_by_name} oder der Admin.` : 'Löschen kann nur der Admin.'}</p>
+			{/if}
 			<div class="reihe aktionen">
 				{#if editierbar}
-					<button type="button" class="gefahr" onclick={entfernen}>🗑️ Löschen</button>
+					{#if offen.darf_loeschen}<button type="button" class="gefahr" onclick={entfernen}>🗑️ Löschen</button>{/if}
 					<span style="flex:1"></span>
 					<button type="button" class="holz" onclick={() => dialog.close()}>Abbrechen</button>
 					<button type="submit" class="gold">Speichern</button>
 				{:else}
-					<span class="blass">Du bist nicht in dieser Abteilung und kannst nur lesen.</span>
+					<span class="blass">
+						Du bist nicht in dieser Abteilung und kannst nur lesen{offen.darf_loeschen ? '. Deine eigene Aufgabe kannst du aber löschen.' : '.'}
+					</span>
+					{#if offen.darf_loeschen}<button type="button" class="gefahr" onclick={entfernen}>🗑️ Löschen</button>{/if}
 					<span style="flex:1"></span>
-					<button type="button" class="holz" onclick={() => dialog.close()}>Schließen</button>
+					<!-- Erster Fokus auf Schließen, nicht auf Löschen (Enter soll nur schließen) -->
+					<!-- svelte-ignore a11y_autofocus -->
+					<button type="button" class="holz" autofocus onclick={() => dialog.close()}>Schließen</button>
 				{/if}
 			</div>
 		</form>
@@ -261,7 +278,7 @@
 		padding: .55rem .7rem;
 		margin-bottom: .6rem;
 		box-shadow: var(--schatten-klein);
-		cursor: grab;
+		cursor: pointer;
 		transition: transform .12s, box-shadow .12s;
 	}
 	.aufgabe:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 rgba(0, 0, 0, .25); }
@@ -290,6 +307,7 @@
 	.gross { width: 100%; font-family: var(--schrift-titel); font-weight: 500; font-size: 1.3rem; }
 	.felder { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
 	.aktionen { margin-top: 1.2rem; }
+	.loeschhinweis { margin: 1rem 0 -.4rem; }
 	.funke {
 		position: fixed; pointer-events: none; font-size: 1.4rem; z-index: 100;
 		animation: funke .9s ease-out forwards;
@@ -305,5 +323,7 @@
 		.aktionen > span:not(.blass) { display: none; }
 		.aktionen > button:not(.gefahr) { flex: 1 1 40%; justify-content: center; }
 		.aktionen > .gefahr { order: 2; }
+		/* Nur lesen: Schließen über die ganze Breite, Löschen darunter */
+		.aktionen > .blass ~ .holz { flex-basis: 100%; }
 	}
 </style>

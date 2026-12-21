@@ -438,20 +438,27 @@
 		if (d?.art !== 'knoten' || !d.moved) return;
 		const nachher = d.start.map((s) => ({ id: s.id, x: byId.get(s.id)?.x ?? s.x, y: byId.get(s.id)?.y ?? s.y }));
 		const n = byId.get(d.start[0].id);
+		// Beim Ziehen nur die Verschiebung (dx/dy) schicken, keine festen Plätze: die Karte hier kann ein paar
+		// Sekunden alt sein, und sonst rutschen Unterideen, die jemand anderes gerade verschoben hat, zurück.
+		const dx = nachher[0].x - d.start[0].x, dy = nachher[0].y - d.start[0].y;
+		// f = 1: hin, f = -1: zurück (Rückgängig). Erst beim Schicken bauen, damit echt() neue Nummern findet.
+		const um = (f) => d.start.map((s) => ({ id: echt(s.id), dx: f * dx, dy: f * dy }));
 		if (ziel != null && n && n.parent_id != null && ziel !== n.parent_id) {
 			// Umhängen: erst den neuen Elternteil setzen, dann die Positionen speichern
 			const altParent = n.parent_id;
-			const umhaengen = async (parent, liste) =>
+			const umhaengen = async (parent, nodes) =>
 				!!(await senden({ op: 'update', id: echt(n.id), parent_id: echt(parent) })) &&
-				!!(await senden({ op: 'move', nodes: liste.map((p) => ({ id: echt(p.id), x: p.x, y: p.y })) }));
-			if (await umhaengen(ziel, nachher)) {
-				merken({ name: 'Umhängen', zurueck: () => umhaengen(altParent, d.start), vor: () => umhaengen(ziel, nachher) });
+				!!(await senden({ op: 'move', nodes }));
+			if (await umhaengen(ziel, um(1))) {
+				// Rückgängig/Wiederholen schieben auch nur um die eigene Verschiebung zurück bzw. wieder hin
+				merken({ name: 'Umhängen', zurueck: () => umhaengen(altParent, um(-1)), vor: () => umhaengen(ziel, um(1)) });
 				zeige(`🪢 an „${byId.get(ziel)?.text ?? '…'}" gehängt`, 'ok');
 				auswahlSichtbarMachen(); // auf eine eingeklappte Idee gezogen? Dann diese auswählen
 			}
 			return;
 		}
-		if (await senden({ op: 'move', nodes: nachher })) merkeBewegung(d.start, nachher, 'Verschieben');
+		if (await senden({ op: 'move', nodes: um(1) }))
+			merken({ name: 'Verschieben', zurueck: async () => !!(await senden({ op: 'move', nodes: um(-1) })), vor: async () => !!(await senden({ op: 'move', nodes: um(1) })) });
 	}
 
 	function zoomUm(faktor, mx, my) {

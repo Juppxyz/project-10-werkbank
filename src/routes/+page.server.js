@@ -2,7 +2,7 @@ import { db } from '#lib/server/db.js';
 import { listTasks } from '#lib/server/aufgaben.js';
 
 export function load({ locals }) {
-	const meine = listTasks({ assigneeId: locals.user.id, includeDone: false });
+	const meine = listTasks({ assigneeId: locals.user.id, includeDone: false, user: locals.user });
 	const karten = db
 		.prepare(
 			`SELECT m.*, d.slug, d.name AS dep_name, d.emoji, d.color, u.name AS owner_name
