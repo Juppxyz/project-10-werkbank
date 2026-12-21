@@ -84,7 +84,7 @@
 	{#if sichtbar.length}
 		<ul class="mods">
 			{#each sichtbar as m (m.id)}
-				{@const st = statusVon(m.status)}
+				{const st = $derived(statusVon(m.status))}
 				<li class={['mod', `s-${m.status}`]}>
 					<div class="zeile">
 						<button class="name" onclick={() => oeffnen(m)} title="Bearbeiten">{m.name}</button>
@@ -114,6 +114,8 @@
 
 <dialog bind:this={dialog} class="panel" onclose={() => (offen = null)}>
 	{#if offen}
+		<!-- Enter-Taste abfangen, damit sie nie „Löschen“ auslöst (das Formular selbst bleibt normal bedienbar) -->
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<form method="POST" action="?/speichern" use:enhance={absenden} onkeydown={enterSpeichert}>
 			<h2>{offen.id ? offen.name : 'Mod eintragen'}</h2>
 			<input type="hidden" name="id" value={offen.id} />

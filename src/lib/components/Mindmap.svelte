@@ -14,13 +14,15 @@
 	import { goto } from '$app/navigation';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { FORMEN, GROESSEN, SYMBOLE, FARBEN } from '../mindmap.js';
+	import { anordnen } from '../anordnen.js';
 
 	/**
 	 * onDaten: wird mit jeder Antwort vom Server aufgerufen (z. B. für die Chronik daneben).
 	 * darfAufgaben: darf aus Ideen Aufgaben machen (Mitglied der Abteilung).
 	 * startIdee: diese Idee beim Öffnen auswählen und ins Bild holen (z. B. vom Aufgaben-Brett aus).
+	 * eigeneFarbe: die zuletzt mit der Pipette gewählte Farbe dieser Person (wird gespeichert).
 	 */
-	let { mapId, initialNodes, canEdit, onDaten = null, darfAufgaben = false, startIdee = null } = $props();
+	let { mapId, initialNodes, canEdit, onDaten = null, darfAufgaben = false, startIdee = null, eigeneFarbe = null } = $props();
 
 	const ABLAGE = 'werkbank-mindmap-ablage'; // eigene Zwischenablage im Browser (behält Formen und Farben)
 	const groesse = Object.fromEntries(GROESSEN.map((g) => [g.id, g.faktor]));
@@ -36,7 +38,9 @@
 	let hilfeOffen = $state(false);
 	let suche = $state('');
 	let trefferNr = $state(-1);
-	let gleiten = $state(false); // kurz weiche Bewegung beim Aufräumen
+	let gleiten = $state(false); // kurz weiche Bewegung beim Neu-Anordnen
+	// svelte-ignore state_referenced_locally
+	let meineFarbe = $state(eigeneFarbe); // eigene Farbe aus der Pipette, bleibt für die nächsten Besuche
 	let zielId = $state(null); // Idee, an die beim Loslassen angehängt wird
 	let flaeche;
 	let editor;
@@ -358,8 +362,10 @@
 	}
 
 	/** Verlaufseintrag für verschobene Ideen. */
-	function merkeBewegung(vorher, nachher, name) {
-		const schicke = (liste) => senden({ op: 'move', nodes: liste.map((p) => ({ id: echt(p.id), x: p.x, y: p.y })) });
+	/** extra: bei „Neu anordnen“ { grund, start_id }, damit auch Rückgängig richtig in der Chronik steht. */
+	function merkeBewegung(vorher, nachher, name, extra = {}) {
+		const grund = extra.grund ? { grund: extra.grund, start_id: echt(extra.start_id) } : {};
+		const schicke = (liste) => senden({ op: 'move', ...grund, nodes: liste.map((p) => ({ id: echt(p.id), x: p.x, y: p.y })) });
 		merken({ name, zurueck: async () => !!(await schicke(vorher)), vor: async () => !!(await schicke(nachher)) });
 	}
 
@@ -474,17 +480,17 @@
 		return el ? { w: el.offsetWidth, h: el.offsetHeight } : { w: 120, h: 44 };
 	}
 
-	/** Zoom und Ausschnitt so wählen, dass alle sichtbaren Ideen hineinpassen. */
-	function allesZeigen() {
-		if (!sichtbar.length) return;
+	/** Zoom und Ausschnitt so wählen, dass die Ideen (standard: alle sichtbaren) hineinpassen. maxScale: höchstens so weit hineinzoomen. */
+	function allesZeigen(liste = sichtbar, maxScale = 1.5) {
+		if (!liste.length) return;
 		let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-		for (const n of sichtbar) {
+		for (const n of liste) {
 			const { w, h } = messen(n.id);
 			x1 = Math.min(x1, n.x - w / 2); x2 = Math.max(x2, n.x + w / 2);
 			y1 = Math.min(y1, n.y - h / 2); y2 = Math.max(y2, n.y + h / 2);
 		}
 		const r = flaeche.getBoundingClientRect();
-		const scale = Math.min(1.5, Math.max(0.2, Math.min((r.width - 60) / (x2 - x1), (r.height - 60) / (y2 - y1))));
+		const scale = Math.min(maxScale, Math.max(0.2, Math.min((r.width - 60) / (x2 - x1), (r.height - 60) / (y2 - y1))));
 		view = { scale, x: r.width / 2 - ((x1 + x2) / 2) * scale, y: r.height / 2 - ((y1 + y2) / 2) * scale };
 	}
 
@@ -758,68 +764,30 @@
 		await einsetzenNeu(liste, byId.get(n.parent_id), { x: n.x + 36, y: n.y + 48 }, 'Duplizieren');
 	}
 
-	// ---------- Aufräumen ----------
-	/** Ast (oder ganze Karte) ordentlich als Baum anordnen: links und rechts von der Mitte. */
-	async function aufraeumen() {
+	// ---------- Neu anordnen ----------
+	/**
+	 * Ganze Karte (oder nur den ausgewählten Ast) mit etwas Abstand neu anordnen.
+	 * Die Rechnung steht in anordnen.js; hier wird nur gemessen, verschoben und gespeichert.
+	 */
+	async function neuAnordnen(nurAst = false) {
 		if (!canEdit || !root) return;
-		const start = selected ?? root;
-		const ABSTAND_X = 70, ABSTAND_Y = 18;
-		const kinder = (n) => (istZu(n) ? [] : (kinderMap.get(n.id) ?? []).map((k) => byId.get(k)).sort((a, b) => a.y - b.y));
-		const masse = new Map(nodes.map((n) => [n.id, versteckt.has(n.id) ? { w: 120, h: 44 } : messen(n.id)]));
-		const hoehe = new Map();
-		const miss = (n) => {
-			const h = Math.max(masse.get(n.id).h + ABSTAND_Y, kinder(n).reduce((s, k) => s + miss(k), 0));
-			hoehe.set(n.id, h);
-			return h;
-		};
-		const pos = new Map();
-		const setze = (n, x, y) => {
-			pos.set(n.id, { x, y });
-			// eingeklappte Unterideen wandern unsichtbar mit
-			if (istZu(n)) for (const d of nachfahren(n.id).slice(1)) pos.set(d, { x: byId.get(d).x + x - n.x, y: byId.get(d).y + y - n.y });
-		};
-		const lege = (n, x, y, richtung) => {
-			setze(n, x, y);
-			const ks = kinder(n);
-			let oben = y - ks.reduce((s, k) => s + hoehe.get(k.id), 0) / 2;
-			for (const k of ks) {
-				const h = hoehe.get(k.id);
-				lege(k, x + richtung * (masse.get(n.id).w / 2 + ABSTAND_X + masse.get(k.id).w / 2), oben + h / 2, richtung);
-				oben += h;
-			}
-		};
-		if (start.parent_id == null) {
-			// Mitte: Äste auf beide Seiten verteilen
-			const ks = kinder(start);
-			ks.forEach(miss);
-			let rechts = ks.filter((k) => k.x >= start.x), links = ks.filter((k) => k.x < start.x);
-			if ((!rechts.length || !links.length) && ks.length > 2) {
-				const gesamt = ks.reduce((s, k) => s + hoehe.get(k.id), 0);
-				let summe = 0;
-				rechts = []; links = [];
-				for (const k of ks) {
-					(summe < gesamt / 2 ? rechts : links).push(k);
-					summe += hoehe.get(k.id);
-				}
-			}
-			setze(start, start.x, start.y);
-			for (const [seite, richtung] of [[rechts, 1], [links, -1]]) {
-				let oben = start.y - seite.reduce((s, k) => s + hoehe.get(k.id), 0) / 2;
-				for (const k of seite) {
-					const h = hoehe.get(k.id);
-					lege(k, start.x + richtung * (masse.get(start.id).w / 2 + ABSTAND_X + 30 + masse.get(k.id).w / 2), oben + h / 2, richtung);
-					oben += h;
-				}
-			}
-		} else {
-			miss(start);
-			const p = byId.get(start.parent_id);
-			lege(start, start.x, start.y, start.x >= p.x ? 1 : -1);
-		}
+		offen = null;
+		// Fokus zurück auf die Karte, sonst geht Strg+Z danach ins Leere
+		flaeche?.focus({ preventScroll: true });
+		const startId = nurAst && selected && selected.parent_id != null ? selected.id : root.id;
+		// erst den neuesten Stand holen, damit auch gerade hinzugekommene Ideen mit eingeordnet werden
+		await aktualisieren(true);
+		await tick();
+		const start = byId.get(startId);
+		if (!start) return zeige('Die Idee gibt es nicht mehr.');
+		const ganzeKarte = start.id === root?.id;
+		const masse = new Map(sichtbar.map((n) => [n.id, messen(n.id)]));
+		const zu = new Set(nodes.filter((n) => istZu(n)).map((n) => n.id));
+		const pos = anordnen({ knoten: nodes, startId: start.id, masse, zu });
 		const vorher = [], nachher = [];
 		for (const [id, p] of pos) {
 			const n = byId.get(id);
-			if (Math.abs(n.x - p.x) + Math.abs(n.y - p.y) < 0.5) continue;
+			if (!n || Math.abs(n.x - p.x) + Math.abs(n.y - p.y) < 0.5) continue;
 			vorher.push({ id, x: n.x, y: n.y });
 			nachher.push({ id, x: p.x, y: p.y });
 		}
@@ -827,7 +795,19 @@
 		gleiten = true;
 		for (const p of nachher) Object.assign(byId.get(p.id), { x: p.x, y: p.y });
 		setTimeout(() => (gleiten = false), 450);
-		if (await senden({ op: 'move', nodes: nachher })) merkeBewegung(vorher, nachher, 'Aufräumen');
+		// Danach das Ergebnis ins Bild holen: höchstens bis 100 % hineinzoomen (oder so nah, wie es schon war)
+		const bewegt = sichtbar.filter((n) => pos.has(n.id));
+		const maxScale = Math.max(view.scale, 1);
+		const r = flaeche.getBoundingClientRect();
+		const draussen = (n) => {
+			const sx = n.x * view.scale + view.x, sy = n.y * view.scale + view.y;
+			return sx < 0 || sy < 0 || sx > r.width || sy > r.height;
+		};
+		if (ganzeKarte) allesZeigen(sichtbar, maxScale);
+		else if (bewegt.some(draussen)) allesZeigen(bewegt, maxScale);
+		const name = ganzeKarte ? 'Neu anordnen' : 'Ast aufräumen';
+		const extra = { grund: ganzeKarte ? 'karte' : 'ast', start_id: start.id };
+		if (await senden({ op: 'move', nodes: nachher, ...extra })) merkeBewegung(vorher, nachher, name, extra);
 	}
 
 	// ---------- Tastatur ----------
@@ -923,6 +903,27 @@
 	}
 
 	const umschalten = (name) => (offen = offen === name ? null : name);
+
+	/** Farbe aus dem Farbwähler: der Idee geben und für die nächsten Besuche merken. */
+	async function farbeAussuchen(farbe) {
+		if (!/^#[0-9a-f]{6}$/i.test(farbe)) return;
+		farbe = farbe.toLowerCase();
+		const vorher = meineFarbe;
+		meineFarbe = farbe;
+		aendern('color', farbe, 'Farbe ändern');
+		try {
+			const res = await fetch('/api/ich', {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ eigene_farbe: farbe })
+			});
+			if (!res.ok) throw new Error();
+		} catch {
+			// Merken hat nicht geklappt: Die Idee hat die Farbe trotzdem, nur beim nächsten Besuch ist sie nicht mehr da
+			if (meineFarbe === farbe) meineFarbe = vorher;
+			zeige('Deine Farbe ließ sich nicht merken. Die Idee hat sie trotzdem.');
+		}
+	}
 </script>
 
 <svelte:window
@@ -968,9 +969,24 @@
 						{#each FARBEN as f (f)}
 							<button class={['farbe', { an: selected.color === f }]} style="background:{f}" aria-label="Farbe {f}" aria-pressed={selected.color === f} onclick={() => aendern('color', f, 'Farbe ändern')}></button>
 						{/each}
-						<label class="eigene" title="Eigene Farbe">
-							🎨 Eigene: <input type="color" value={selected.color} onchange={(e) => aendern('color', e.currentTarget.value, 'Farbe ändern')} />
-						</label>
+						<div class="eigene">
+							{#if meineFarbe}
+								<span>Deine:</span>
+								<button
+									class={['farbe', { an: selected.color === meineFarbe }]}
+									style="background:{meineFarbe}"
+									title="Deine Farbe"
+									aria-label="Deine Farbe {meineFarbe}"
+									aria-pressed={selected.color === meineFarbe}
+									onclick={() => aendern('color', meineFarbe, 'Farbe ändern')}
+								></button>
+							{/if}
+							<!-- Das Farbfeld des Browsers ist unsichtbar im Knopf, damit die Farbe nicht doppelt zu sehen ist -->
+							<label class="knopf holz klein pipette" title="Neue Farbe aussuchen (auch mit Pipette)">
+								🎨 {meineFarbe ? 'Andere …' : 'Eigene Farbe …'}
+								<input type="color" class="versteckt" value={meineFarbe ?? selected.color} onchange={(e) => farbeAussuchen(e.currentTarget.value)} aria-label="Neue eigene Farbe aussuchen" />
+							</label>
+						</div>
 					</div>
 				{/if}
 			</span>
@@ -1018,7 +1034,16 @@
 		<button class="holz klein" disabled={!selected} onclick={() => kopieren()} title="Idee samt Ast kopieren (Strg+C)">📋 Kopieren</button>
 		{#if canEdit}
 			<button class="holz klein" onclick={() => einmal(einfuegenKnopf)} title="Einfügen an der ausgewählten Idee (Strg+V). Klappt auch mit Listen aus ChatGPT oder Claude.">📥 Einfügen</button>
-			<button class="holz klein" onclick={aufraeumen} title="Ausgewählten Ast oder ganze Karte ordentlich anordnen">🧹 Aufräumen</button>
+			<span class="aufklapp">
+				<button class="holz klein" aria-expanded={offen === 'ordnen'} onclick={() => umschalten('ordnen')} title="Ideen mit etwas Abstand neu anordnen">🧹 Aufräumen ▾</button>
+				{#if offen === 'ordnen'}
+					<div class="menue liste ordnen" role="menu">
+						<button class="wahl zeile" role="menuitem" onclick={() => einmal(() => neuAnordnen(false))}>🗺️ Ganze Karte neu anordnen</button>
+						<button class="wahl zeile" role="menuitem" disabled={!selected || selected.parent_id == null} onclick={() => einmal(() => neuAnordnen(true))}>🌿 Nur den ausgewählten Ast</button>
+						<small class="blass">Rückgängig mit ↩️ oder Strg+Z</small>
+					</div>
+				{/if}
+			</span>
 		{/if}
 		<button class="holz klein" onclick={alsListeKopieren} title="Ausgewählten Ast (oder alles) als Text-Liste kopieren">📝 Als Liste</button>
 		<span class="suche">
@@ -1041,7 +1066,7 @@
 			<small class="zoom">{Math.round(view.scale * 100)} %</small>
 			<button class="holz klein" onclick={() => zoomMitte(1.2)} aria-label="Hineinzoomen">＋</button>
 			<button class="holz klein" onclick={zentrieren} title="Zur Mitte" aria-label="Zur Mitte">🧭</button>
-			<button class="holz klein" onclick={allesZeigen} title="Alles zeigen" aria-label="Alles zeigen">🔭</button>
+			<button class="holz klein" onclick={() => allesZeigen()} title="Alles zeigen" aria-label="Alles zeigen">🔭</button>
 			<button class="holz klein" onclick={vollbildUmschalten} aria-pressed={vollbild} title={vollbild ? 'Vollbild verlassen (F oder Esc)' : 'Vollbild (F)'}>
 				{vollbild ? '↙ Verlassen' : '⛶ Vollbild'}
 			</button>
@@ -1206,8 +1231,12 @@
 	.farbe { width: 28px; height: 28px; padding: 0; border-radius: var(--radius); border: 2px solid var(--rand); box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .15); }
 	/* Ring als Schatten statt outline, damit der blaue Fokus-Rahmen sichtbar bleibt */
 	.farbe.an { box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .15), 0 0 0 2px var(--weiss), 0 0 0 5px var(--gruen); }
-	.eigene { grid-column: span 6; display: flex; align-items: center; gap: .4rem; font-size: .9rem; cursor: pointer; }
-	.eigene input { width: 3rem; height: 1.8rem; padding: 0; border: none; background: none; cursor: pointer; }
+	.eigene { grid-column: span 6; display: flex; align-items: center; gap: .4rem; font-size: .9rem; }
+	.pipette { position: relative; }
+	.pipette:focus-within { outline: 3px solid var(--fokus); outline-offset: 2px; }
+	/* nicht display:none, sonst öffnet der Klick auf den Knopf nichts und Tab findet das Feld nicht */
+	.versteckt { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; }
+	.ordnen small { font-size: .78rem; padding: .15rem .4rem 0; }
 
 	.flaeche {
 		position: relative;

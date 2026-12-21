@@ -89,6 +89,8 @@
 	</div>
 
 	{#if bearbeiten}
+		<!-- Enter-Taste abfangen, damit sie nie „Löschen“ auslöst (das Formular selbst bleibt normal bedienbar) -->
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<form method="POST" action="?/speichern" use:enhance={absenden} class="schreiben" onkeydown={enterSpeichert}>
 			<input type="hidden" name="version" value={entwurf.version} />
 			<input class="titel-feld" name="title" bind:value={entwurf.title} maxlength="100" required aria-label="Name der Seite" />

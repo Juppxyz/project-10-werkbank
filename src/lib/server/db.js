@@ -222,6 +222,10 @@ const migrations = [
 	-- Aufgabe aus einer Mindmap-Idee: höchstens eine Aufgabe pro Idee
 	ALTER TABLE tasks ADD COLUMN node_id INTEGER REFERENCES nodes(id) ON DELETE SET NULL;
 	CREATE UNIQUE INDEX tasks_node ON tasks(node_id) WHERE node_id IS NOT NULL;
+	`,
+	// 8: Jede Person merkt sich ihre eigene Farbe aus der Pipette der Mindmap
+	`
+	ALTER TABLE users ADD COLUMN eigene_farbe TEXT;
 	`
 ];
 

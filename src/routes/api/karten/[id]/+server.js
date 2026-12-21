@@ -115,12 +115,22 @@ export async function POST({ params, request, locals }) {
 		// mehrere Knoten auf einmal verschieben (z. B. ein ganzer Ast)
 		const list = Array.isArray(b.nodes) ? b.nodes.filter((n) => n && typeof n === 'object').slice(0, 2000) : [];
 		const stmt = db.prepare('UPDATE nodes SET x = ?, y = ?, updated_at = unixepoch(), updated_by = ? WHERE id = ? AND map_id = ?');
+		let bewegt = 0; // nur Ideen dieser Karte zählen
 		db.transaction(() => {
-			for (const n of list) stmt.run(num(n.x), num(n.y), uid, Number(n.id), map.id);
+			for (const n of list) bewegt += stmt.run(num(n.x), num(n.y), uid, Number(n.id), map.id).changes;
 		})();
-		// Der erste Knoten der Liste ist der, den man gezogen hat (der Rest ist sein Ast)
-		const erster = list.length ? db.prepare('SELECT id, text FROM nodes WHERE id = ? AND map_id = ?').get(Number(list[0].id), map.id) : null;
-		if (erster) log({ aktion: 'verschoben', nodeId: erster.id, text: erster.text });
+		if (b.grund === 'karte' && bewegt) {
+			// „Neu anordnen": die ganze Karte
+			log({ aktion: 'neu_angeordnet' });
+		} else if (b.grund === 'ast' && bewegt) {
+			// „Nur den ausgewählten Ast": start_id ist die gewählte Idee, deren Ast aufgeräumt wurde
+			const start = db.prepare('SELECT id, text FROM nodes WHERE id = ? AND map_id = ?').get(Number(b.start_id), map.id);
+			if (start) log({ aktion: 'aufgeraeumt', nodeId: start.id, text: start.text });
+		} else {
+			// Der erste Knoten der Liste ist der, den man gezogen hat (der Rest ist sein Ast)
+			const erster = list.length ? db.prepare('SELECT id, text FROM nodes WHERE id = ? AND map_id = ?').get(Number(list[0].id), map.id) : null;
+			if (erster) log({ aktion: 'verschoben', nodeId: erster.id, text: erster.text });
+		}
 	} else if (b.op === 'einsetzen') {
 		// Einen oder mehrere Äste auf einmal einfügen: beim Einfügen aus der Zwischenablage,
 		// beim Duplizieren und wenn „Löschen" rückgängig gemacht wird.

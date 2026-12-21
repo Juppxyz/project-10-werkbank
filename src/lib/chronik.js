@@ -19,6 +19,8 @@ export function chronikSatz(e, { mitKarte = false } = {}) {
 		case 'geloescht':
 			return `hat ${zitat(e.text)}${e.anzahl > 0 ? ` samt ${e.anzahl} ${e.anzahl === 1 ? 'Unteridee' : 'Unterideen'}` : ''} gelöscht${karte}`;
 		case 'aufgabe': return `hat aus ${zitat(e.text)} eine Aufgabe gemacht${karte}`;
+		case 'neu_angeordnet': return mitKarte ? `hat die Karte ${zitat(e.map_title)} neu angeordnet${mal}` : `hat die Karte neu angeordnet${mal}`;
+		case 'aufgeraeumt': return `hat den Ast ${zitat(e.text)} aufgeräumt${mal}${karte}`;
 		case 'karte_neu': return `hat die Karte ${zitat(e.map_title)} angelegt`;
 		case 'karte_geloescht': return `hat die Karte ${zitat(e.map_title)} gelöscht`;
 		default: return `hat etwas getan${karte}`;
@@ -26,7 +28,7 @@ export function chronikSatz(e, { mitKarte = false } = {}) {
 }
 
 export const chronikSymbol = {
-	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', aussehen: '🔷', umgehaengt: '🪢', eingefuegt: '📋', wiederhergestellt: '↩️', geloescht: '🗑️', aufgabe: '⛏️', karte_neu: '🗺️', karte_geloescht: '🗑️'
+	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', aussehen: '🔷', umgehaengt: '🪢', eingefuegt: '📋', wiederhergestellt: '↩️', geloescht: '🗑️', aufgabe: '⛏️', neu_angeordnet: '🧹', aufgeraeumt: '🧹', karte_neu: '🗺️', karte_geloescht: '🗑️'
 };
 
 /** „gerade eben", „vor 5 Min.", „heute 14:05", „gestern 09:12", „3. Dez., 18:40" */

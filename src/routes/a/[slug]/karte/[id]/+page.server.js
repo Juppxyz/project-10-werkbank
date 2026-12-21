@@ -16,6 +16,8 @@ export function load({ params, locals }) {
 		chronik: chronikDerKarte(map.id),
 		canEditMap: canEditMap(locals.user, map, department),
 		// Aus Ideen Aufgaben machen: wer die Karte bearbeiten und in der Abteilung Aufgaben anlegen darf
-		darfAufgaben: canEditMap(locals.user, map, department) && canEditDepartment(locals.user, department)
+		darfAufgaben: canEditMap(locals.user, map, department) && canEditDepartment(locals.user, department),
+		// zuletzt mit der Pipette gewählte Farbe dieser Person
+		eigeneFarbe: locals.user.eigene_farbe ?? null
 	};
 }

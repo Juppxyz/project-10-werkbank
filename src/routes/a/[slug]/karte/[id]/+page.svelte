@@ -32,6 +32,7 @@
 					canEdit={data.canEditMap}
 					darfAufgaben={data.darfAufgaben}
 					startIdee={page.url.searchParams.get('idee')}
+					eigeneFarbe={data.eigeneFarbe}
 					onDaten={(d) => { if (d.chronik) chronik = d.chronik; }}
 				/>
 			{/key}

@@ -28,6 +28,8 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 | `src/lib/server/karten.js` | Ideen einer Karte laden (samt Aufgabe, die aus einer Idee entstanden ist) |
 | `src/routes/admin/` | Admin-Bereich (nur Admin) |
 | `src/lib/components/` | Mindmap, Board (Kanban), Notiz, Block (Abteilungs-Kachel), Logo, Avatar, Chronik |
+| `src/lib/anordnen.js` | „Neu anordnen“ der Mindmap: rechnet nur Positionen aus (verschiebt, hängt nie um). Ohne Browser testbar. |
+| `src/routes/api/ich/` | Einstellungen der angemeldeten Person (eigene Farbe aus der Pipette) |
 | `src/lib/mindmap.js` | Listen für die Mindmap (Formen, Größen, Symbole, Farben) plus Prüf-Funktionen für den Server. Neue Form oder neues Symbol nur hier ergänzen. |
 | `src/lib/server/chronik.js`, `src/lib/chronik.js` | Chronik: `eintragen()` auf dem Server, Sätze und Symbole für die Anzeige. Neue Änderungsart = Fall in `chronikSatz` plus Symbol. |
 | `src/app.css` | Design: Farb-Variablen, Panels, Knöpfe, Formularfelder, Marken |
