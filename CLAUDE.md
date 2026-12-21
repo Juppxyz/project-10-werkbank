@@ -22,8 +22,8 @@ Die Werkbank ist eine kleine interne Web-App für 5 bis 10 Leute. Die Leute, die
 | `src/routes/api/` | JSON-Schnittstellen für Mindmap und Aufgaben |
 | `src/routes/a/[slug]/` | Seite einer Abteilung (Mindmaps, Aufgaben, Notizen) |
 | `src/routes/a/[slug]/notizen/` | Notizen einer Abteilung. Beim Speichern zählt `version` hoch, damit niemand still überschrieben wird. |
-| `src/routes/mods/` | Mod-Liste (eine Liste für alle) |
-| `src/lib/mods.js` | Status der Mods und Prüfung von Links (`sichererLink`: nur http/https). Jeder Link, den Nutzer eingeben, geht hier durch. |
+| `src/routes/mods/` | Mod-Liste (eine Liste für alle) mit Kategorien. Eine Kategorie entsteht beim Speichern einer Mod und verschwindet, wenn keine Mod sie mehr hat. Beim Speichern schickt der Dialog `stand` (updated_at beim Öffnen) mit, damit niemand still eine neuere Änderung überschreibt. |
+| `src/lib/mods.js` | Status der Mods und Prüfung von Links (`sichererLink`: nur http/https). Jeder Link, den Nutzer eingeben, geht hier durch. Kategorien: `kategorieSchluessel` entscheidet, was als doppelt gilt (Groß/klein, Leerzeichen, Satzzeichen egal, ß = ss, ä = ae). Der Schlüssel steht in der Datenbank: wer die Regel ändert, braucht eine Migration. `passendeKategorien` liefert die Vorschläge. |
 | `src/lib/notiz.js`, `src/lib/components/Notiz.svelte` | Formatierung der Notizen (Überschrift, Punkte, Häkchen, fett, Links). Zerlegt den Text in Teile und zeigt sie als normale Elemente, nie als HTML. Neue Formatierung nur hier ergänzen, und jedes Regex-Muster begrenzen (`{1,300}`), damit lange Zeilen den Server nicht ausbremsen. |
 | `src/lib/server/karten.js` | Ideen einer Karte laden (samt Aufgabe, die aus einer Idee entstanden ist) |
 | `src/routes/admin/` | Admin-Bereich (nur Admin) |

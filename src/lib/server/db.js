@@ -226,6 +226,25 @@ const migrations = [
 	// 8: Jede Person merkt sich ihre eigene Farbe aus der Pipette der Mindmap
 	`
 	ALTER TABLE users ADD COLUMN eigene_farbe TEXT;
+	`,
+	// 9: Kategorien für Mods (eigene Tags wie „RPG“ oder „Quality of Life“)
+	`
+	-- Jede Kategorie gibt es nur einmal: schluessel ist der Name ohne Groß/klein, Leerzeichen und Satzzeichen
+	-- (berechnet in kategorieSchluessel() in src/lib/mods.js), „Quality of Life“ = „quality-of-life“.
+	CREATE TABLE mod_tags (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		schluessel TEXT NOT NULL UNIQUE,
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX mod_tags_creator ON mod_tags(created_by);
+	CREATE TABLE mod_tag_links (
+		mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE,
+		tag_id INTEGER NOT NULL REFERENCES mod_tags(id) ON DELETE CASCADE,
+		PRIMARY KEY (mod_id, tag_id)
+	) WITHOUT ROWID;
+	CREATE INDEX mod_tag_links_tag ON mod_tag_links(tag_id);
 	`
 ];
 

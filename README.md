@@ -13,7 +13,7 @@ Anmeldung nur über Discord und nur mit Einladung.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen.
 - **Idee wird Aufgabe**: In der Mindmap eine Idee auswählen und „⛏️ Als Aufgabe“ klicken. Die Aufgabe landet im Brett der Abteilung, die Idee bekommt ein kleines ⛏️ (✅ wenn erledigt). Von der Aufgabe kommt man mit 🗺️ zurück zur Idee.
 - **Notizen** pro Abteilung: einfache Textseiten für Regeln und Entscheidungen. Formatierung wie in Discord (`# Überschrift`, `- Punkt`, `- [ ] Häkchen`, `**fett**`, Links), mit Vorschau beim Schreiben. Speichern zwei Leute gleichzeitig, wird nichts still überschrieben: Die Seite fragt nach.
-- **Mod-Liste** für das ganze Team: Name, Version, Status (Geplant, Im Test, Drin, Raus), Link zu Modrinth oder CurseForge, GitHub-Repo, Abteilung, wer zuständig ist und eine kurze Notiz. Mit Filter und Suche.
+- **Mod-Liste** für das ganze Team: Name, Version, Status (Geplant, Im Test, Drin, Raus), Link zu Modrinth oder CurseForge, GitHub-Repo, Abteilung, wer zuständig ist, eigene Kategorien (z. B. RPG, Technik, Quality of Life) und eine kurze Notiz. Beim Eintippen einer Kategorie schlägt die Werkbank die vorhandenen vor (auch bei anderer Schreibweise, Abkürzung oder Tippfehler), damit keine doppelten entstehen. Mit Filter nach Status, Abteilung und Kategorie und Suche.
 - **Team-Seite** mit allen Mitgliedern und ihrer Stufe (Holz bis Diamant, nach erledigten Aufgaben).
 - **Admin-Bereich**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute sperren (kommen auch mit neuer Einladung nicht mehr rein) und entsperren.
 
