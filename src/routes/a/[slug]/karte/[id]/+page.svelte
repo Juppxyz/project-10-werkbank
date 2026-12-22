@@ -40,7 +40,7 @@
 		{#if chronikOffen}
 			<aside class="seite">
 				<h3>🕘 Chronik</h3>
-				<p class="blass klein">Wer hat wann was gemacht (letzte 50 Einträge).</p>
+				<p class="blass klein">Wer hat wann was gemacht (letzte 50 Einträge). <a href="/verlauf?karte={data.map.id}">Etwas zurücknehmen</a></p>
 				<Chronik eintraege={chronik} />
 			</aside>
 		{/if}

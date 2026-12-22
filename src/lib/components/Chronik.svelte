@@ -12,7 +12,7 @@
 		<li>
 			<span class="symbol" aria-hidden="true">{chronikSymbol[e.aktion] ?? '•'}</span>
 			<span class="satz">
-				<b>{e.user_name}</b>
+				<b>{e.user_name}</b>{#if e.ki}&nbsp;<span class="ki">🤖 {e.ki}</span>{/if}
 				{chronikSatz(e, { mitKarte })}
 				{#if mitKarte && slug && e.map_id && e.aktion !== 'karte_geloescht'}
 					<a href="/a/{slug}/karte/{e.map_id}" aria-label="Karte öffnen">→</a>
@@ -36,5 +36,6 @@
 	.symbol { font-size: 1.1rem; width: 1.5rem; text-align: center; flex-shrink: 0; }
 	.satz { overflow-wrap: anywhere; }
 	small { font-size: .8rem; }
+	.ki { font-size: .8rem; font-weight: 600; background: var(--flaeche); border: 2px solid var(--rand-hell); border-radius: var(--radius); padding: 0 .3em; white-space: nowrap; }
 	@keyframes einrollen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 </style>

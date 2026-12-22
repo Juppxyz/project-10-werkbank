@@ -6,58 +6,20 @@ import { canEditMap } from '#lib/server/rechte.js';
 import { eintragen, chronikDerKarte } from '#lib/server/chronik.js';
 import { formOk, groesseOk, symbolOk } from '#lib/mindmap.js';
 import { rateLimited } from '#lib/server/auth.js';
-import { knotenDerKarte } from '#lib/server/karten.js';
+import {
+	ladeKarte, knotenDerKarte, ideenEinsetzen, tiefeVon, astVon, anzahlKnoten,
+	num, farbeOk, ideeText, MAX_KNOTEN, MAX_TIEFE, MAX_VERSCHOBEN_PRO_MINUTE } from '#lib/server/karten.js';
 
-function loadMap(id) {
-	const map = db.prepare('SELECT * FROM maps WHERE id = ?').get(Number(id));
-	if (!map) error(404, 'Karte nicht gefunden');
-	const department = db.prepare('SELECT * FROM departments WHERE id = ?').get(map.department_id);
-	return { map, department };
-}
-
-const nodesOf = knotenDerKarte;
-
-const num = (v) => (Number.isFinite(Number(v)) ? Math.max(-100000, Math.min(100000, Number(v))) : 0);
-const color = (v) => (/^#[0-9a-fA-F]{6}$/.test(String(v)) ? String(v) : '#ffffff');
-const text = (v) => String(v ?? '').trim().slice(0, 300) || '…';
-const MAX_KNOTEN = 2000;
-const MAX_TIEFE = 50;
-// Neue Ideen pro Person und Minute über „einsetzen“ (Einfügen, Duplizieren, Löschen rückgängig).
-// Die Schreib-Bremse in hooks.server.js zählt nur Anfragen, eine Anfrage kann aber 500 Ideen anlegen.
-const MAX_NEUE_PRO_MINUTE = 600;
-
-/** Wie tief hängt ein Knoten? (Mitte = 1) */
-function tiefeVon(id) {
-	return db
-		.prepare(
-			`WITH RECURSIVE hoch(id, p, d) AS (
-				SELECT id, parent_id, 1 FROM nodes WHERE id = ?
-				UNION ALL SELECT n.id, n.parent_id, d + 1 FROM nodes n JOIN hoch ON n.id = hoch.p WHERE d < 100
-			) SELECT MAX(d) AS d FROM hoch`
-		)
-		.get(id).d;
-}
-
-/** Alle Knoten eines Astes (der Knoten selbst plus alles darunter) mit ihrer Tiefe im Ast (Knoten selbst = 1). */
-function astVon(id) {
-	return db
-		.prepare(
-			`WITH RECURSIVE ast(id, d) AS (
-				SELECT ?, 1 UNION SELECT n.id, ast.d + 1 FROM nodes n JOIN ast ON n.parent_id = ast.id WHERE ast.d < 100
-			) SELECT id, d FROM ast`
-		)
-		.all(id);
-}
-
-const anzahlKnoten = (mapId) => db.prepare('SELECT COUNT(*) AS c FROM nodes WHERE map_id = ?').get(mapId).c;
+const color = farbeOk;
+const text = ideeText;
 
 export function GET({ params, locals }) {
-	const { map, department } = loadMap(params.id);
-	return json({ map, nodes: nodesOf(map.id), chronik: chronikDerKarte(map.id), canEdit: canEditMap(locals.user, map, department) });
+	const { map, department } = ladeKarte(params.id);
+	return json({ map, nodes: knotenDerKarte(map.id), chronik: chronikDerKarte(map.id), canEdit: canEditMap(locals.user, map, department) });
 }
 
 export async function POST({ params, request, locals }) {
-	const { map, department } = loadMap(params.id);
+	const { map, department } = ladeKarte(params.id);
 	if (!canEditMap(locals.user, map, department)) error(403, 'Diese Karte darfst du nicht bearbeiten.');
 	const b = await leseJson(request);
 	const uid = locals.user.id;
@@ -114,6 +76,8 @@ export async function POST({ params, request, locals }) {
 	} else if (b.op === 'move') {
 		// mehrere Knoten auf einmal verschieben (z. B. ein ganzer Ast)
 		const list = Array.isArray(b.nodes) ? b.nodes.filter((n) => n && typeof n === 'object').slice(0, 2000) : [];
+		if (rateLimited('verschieben:' + uid, MAX_VERSCHOBEN_PRO_MINUTE, list.length))
+			error(429, 'So viele Ideen in so kurzer Zeit verschoben? Warte eine Minute.');
 		const stmt = db.prepare('UPDATE nodes SET x = ?, y = ?, updated_at = unixepoch(), updated_by = ? WHERE id = ? AND map_id = ?');
 		// dx/dy statt x/y: um so viel verschieben, vom Platz in der Datenbank aus (Ziehen eines Astes).
 		// So bleibt, was jemand anderes gerade an einer Unteridee verschoben hat.
@@ -138,50 +102,8 @@ export async function POST({ params, request, locals }) {
 	} else if (b.op === 'einsetzen') {
 		// Einen oder mehrere Äste auf einmal einfügen: beim Einfügen aus der Zwischenablage,
 		// beim Duplizieren und wenn „Löschen" rückgängig gemacht wird.
-		// nodes: Liste von { key, parent, text, x, y, color, shape, size, icon, collapsed };
-		// parent = null heißt „direkt an parent_id", sonst der key eines früheren Eintrags.
-		const parent = own(b.parent_id);
-		const list = Array.isArray(b.nodes) ? b.nodes : [];
-		if (!list.length) error(400, 'Nichts zum Einfügen.');
-		if (list.length > 500) error(400, 'Das sind zu viele Ideen auf einmal (höchstens 500).');
-		if (anzahlKnoten(map.id) + list.length > MAX_KNOTEN) error(400, 'Die Karte ist voll.');
-		if (rateLimited('knoten:' + uid, MAX_NEUE_PRO_MINUTE, list.length))
-			error(429, 'So viele neue Ideen in so kurzer Zeit? Warte eine Minute und versuch es dann noch mal.');
-		const basisTiefe = tiefeVon(parent.id);
-		const ids = new Map(); // key -> neue id
-		const tiefe = new Map(); // key -> Tiefe im eingefügten Ast
-		const stmt = db.prepare(
-			'INSERT INTO nodes (map_id, parent_id, text, x, y, color, shape, size, icon, collapsed, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-		);
-		// Nur Aufgaben ohne Idee aus derselben Abteilung wieder anhängen (nichts Fremdes übernehmen)
-		const neuVerknuepfen = db.prepare('UPDATE tasks SET node_id = ? WHERE id = ? AND node_id IS NULL AND department_id = ?');
-		db.transaction(() => {
-			for (const k of list) {
-				if (!k || typeof k !== 'object') error(400, 'Ungültige Idee');
-				const key = String(k.key);
-				if (ids.has(key)) error(400, 'Doppelte Idee');
-				const oben = k.parent == null;
-				const pid = oben ? parent.id : ids.get(String(k.parent));
-				if (pid == null) error(400, 'Ungültige Reihenfolge');
-				const d = oben ? 1 : tiefe.get(String(k.parent)) + 1;
-				if (basisTiefe + d > MAX_TIEFE) error(400, 'So tief verschachtelt geht es nicht.');
-				const res = stmt.run(
-					map.id, pid, text(k.text), num(k.x), num(k.y), color(k.color),
-					formOk(k.shape), groesseOk(k.size), symbolOk(k.icon), k.collapsed ? 1 : 0, uid
-				);
-				ids.set(key, Number(res.lastInsertRowid));
-				tiefe.set(key, d);
-				// Rückgängig: Aufgabe wieder an die zurückgeholte Idee hängen
-				if (b.grund === 'rueckgaengig' && k.task_id) neuVerknuepfen.run(Number(res.lastInsertRowid), Number(k.task_id), map.department_id);
-			}
-		})();
-		const erster = list[0];
-		log({
-			aktion: b.grund === 'rueckgaengig' ? 'wiederhergestellt' : 'eingefuegt',
-			nodeId: ids.get(String(erster.key)),
-			text: text(erster.text),
-			anzahl: list.length - 1
-		});
+		// Aufbau von nodes: siehe ideenEinsetzen() in lib/server/karten.js
+		const ids = ideenEinsetzen(locals.user, map, own(b.parent_id), b.nodes, b.grund);
 		result = { ids: Object.fromEntries(ids) };
 	} else if (b.op === 'delete') {
 		const n = own(b.id);
@@ -205,5 +127,5 @@ export async function POST({ params, request, locals }) {
 		error(400, 'Unbekannte Aktion');
 	}
 	db.prepare('UPDATE maps SET updated_at = unixepoch() WHERE id = ?').run(map.id);
-	return json({ ...result, nodes: nodesOf(map.id), chronik: chronikDerKarte(map.id) });
+	return json({ ...result, nodes: knotenDerKarte(map.id), chronik: chronikDerKarte(map.id) });
 }

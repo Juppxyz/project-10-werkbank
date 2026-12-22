@@ -1,9 +1,10 @@
 // NUR für die Entwicklung: Anmeldung ohne Discord.
 // Doppelt gesichert: DEV_LOGIN=true muss gesetzt sein UND die Seite muss über localhost aufgerufen werden.
 import { redirect, error } from '@sveltejs/kit';
-import { db } from '#lib/server/db.js';
+import { db, naechsteNummer } from '#lib/server/db.js';
 import { createSession, cookieOptions, SESSION_COOKIE } from '#lib/server/auth.js';
 import { devLoginErlaubt } from '#lib/server/dev.js';
+import { weiterNachLogin } from '#lib/server/weiter.js';
 
 export async function POST(event) {
 	const { request, cookies } = event;
@@ -15,13 +16,13 @@ export async function POST(event) {
 	if (!user) {
 		const first = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
 		const id = Number(
-			db.prepare('INSERT INTO users (discord_id, name, role) VALUES (?, ?, ?)').run('dev:' + name, name, first ? 'admin' : 'member')
-				.lastInsertRowid
+			db.prepare('INSERT INTO users (id, discord_id, name, role) VALUES (?, ?, ?, ?)')
+				.run(naechsteNummer('users'), 'dev:' + name, name, first ? 'admin' : 'member').lastInsertRowid
 		);
 		db.prepare('INSERT INTO memberships (user_id, department_id) SELECT ?, id FROM departments WHERE is_general = 1').run(id);
 		user = { id };
 	}
 	const session = createSession(user.id);
 	cookies.set(SESSION_COOKIE, session.token, cookieOptions(session.expires));
-	redirect(303, '/');
+	redirect(303, weiterNachLogin(cookies));
 }

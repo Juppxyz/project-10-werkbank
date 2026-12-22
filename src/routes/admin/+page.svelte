@@ -38,8 +38,9 @@
 		<p class="blass">Ein Link gilt 7 Tage und für genau eine Person. Schick ihn per Discord-DM.</p>
 		<form method="POST" action="?/einladen" use:enhance class="reihe">
 			<input name="note" placeholder="Für wen? (optional)" maxlength="80" />
-			<button class="gold">Einladung erstellen</button>
+			<button class="gold" disabled={!data.einladungenAn}>Einladung erstellen</button>
 		</form>
+		{#if !data.einladungenAn}<p class="blass">Einladungen sind gerade ausgeschaltet. Offene Links gelten wieder, sobald sie eingeschaltet sind.</p>{/if}
 		<ul class="liste">
 			{#each data.invites as i (i.code)}
 				<li>
@@ -80,10 +81,14 @@
 							<input type="hidden" name="rolle" value={u.role === 'admin' ? 'member' : 'admin'} />
 							<button class="holz klein">{u.role === 'admin' ? 'Admin entziehen' : 'Zum Admin'}</button>
 						</form>
+						{#if data.plattform.includes(u.discord_id)}
+							<span class="blass" title="Betreut die Plattform, lässt sich nicht sperren">🔧</span>
+						{:else}
 						<form method="POST" action="?/entfernen" use:enhance={frage(`${u.name} wirklich sperren? Die Person kommt auch mit neuer Einladung nicht mehr rein. Ihre persönlichen Karten werden zu gemeinsamen Karten.`)}>
 							<input type="hidden" name="id" value={u.id} />
 							<button class="leise" title="Sperren und entfernen" aria-label="{u.name} sperren und entfernen">🚫</button>
 						</form>
+						{/if}
 					{/if}
 				</li>
 			{/each}

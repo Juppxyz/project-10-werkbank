@@ -2,6 +2,7 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { mitschriftAnschalten } from './mitschrift.js';
 
 const dir = process.env.DATA_DIR || './data';
 mkdirSync(dir, { recursive: true });
@@ -271,6 +272,82 @@ const migrations = [
 	CREATE INDEX tasks_ass ON tasks(assignee_id);
 	CREATE INDEX tasks_creator ON tasks(created_by);
 	CREATE UNIQUE INDEX tasks_node ON tasks(node_id) WHERE node_id IS NOT NULL;
+	`,
+	// 11: Verlauf (zum Zurücknehmen), KI-Zugang (MCP) und Plattform-Einstellungen
+	`
+	-- Jede Änderung an Ideen, Aufgaben und Karten mit altem und neuem Wert (JSON). Geschrieben von den Triggern in
+	-- mitschrift.js, gelesen von verlauf.js. Ohne Verweise auf andere Tabellen, damit Einträge das Löschen überleben.
+	CREATE TABLE verlauf (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		zeit INTEGER NOT NULL DEFAULT (unixepoch()),
+		vorgang TEXT NOT NULL,               -- alles aus einem Aufruf hat dieselbe Nummer
+		user_id INTEGER,
+		user_name TEXT,
+		ki TEXT,                             -- „Claude“, „ChatGPT“ … oder NULL (von Hand im Browser)
+		ki_id INTEGER,                       -- welche Verbindung (ki_verbindungen.id)
+		zurueck INTEGER NOT NULL DEFAULT 0,  -- 1: hier wurden alte Änderungen zurückgenommen (2: mit dem Recht der Plattform-Betreuung)
+		art TEXT NOT NULL CHECK (art IN ('idee','aufgabe','karte')),
+		objekt_id INTEGER NOT NULL,
+		map_id INTEGER,
+		department_id INTEGER,
+		aktion TEXT NOT NULL CHECK (aktion IN ('neu','geaendert','geloescht')),
+		vorher TEXT,
+		nachher TEXT,
+		gilt TEXT                            -- nur beim Zurücknehmen: je Feld, vor welchem Eintrag der Stand wieder gilt (rueckbau.js)
+	);
+	CREATE INDEX verlauf_objekt ON verlauf(art, objekt_id, id);
+	CREATE INDEX verlauf_karte ON verlauf(map_id, id);
+	CREATE INDEX verlauf_person ON verlauf(user_id, id);
+	CREATE INDEX verlauf_vorgang ON verlauf(vorgang, art);
+	CREATE INDEX verlauf_ki ON verlauf(user_id, zeit) WHERE ki IS NOT NULL;
+	CREATE INDEX verlauf_zeit ON verlauf(zeit);
+	-- Nummern von Personen, Karten und Abteilungen nie neu vergeben (wie bei Ideen und Aufgaben). Sonst gehört der
+	-- Verlauf einer gelöschten Karte oder gesperrten Person plötzlich zu einer neuen. Siehe naechsteNummer().
+	CREATE TABLE nummern (tabelle TEXT PRIMARY KEY, letzte INTEGER NOT NULL) WITHOUT ROWID;
+	INSERT INTO nummern VALUES
+		('users', (SELECT COALESCE(MAX(id), 0) FROM users)),
+		('maps', (SELECT COALESCE(MAX(id), 0) FROM maps)),
+		('departments', (SELECT COALESCE(MAX(id), 0) FROM departments));
+
+	ALTER TABLE chronik ADD COLUMN ki TEXT;
+
+	-- KI-Zugang: eine Verbindung = eine KI einer Person. Token stehen nur als Prüfsumme in der Datenbank.
+	CREATE TABLE ki_verbindungen (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		dienst TEXT NOT NULL,
+		client_id TEXT NOT NULL,
+		schreiben INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		zuletzt INTEGER
+	);
+	CREATE INDEX ki_verbindungen_user ON ki_verbindungen(user_id);
+	CREATE TABLE ki_codes (
+		code_hash TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		dienst TEXT NOT NULL,
+		client_id TEXT NOT NULL,
+		redirect_uri TEXT NOT NULL,
+		challenge TEXT NOT NULL,
+		schreiben INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL,
+		-- gesetzt, sobald der Code eingelöst ist (ein zweites Einlösen trennt die Verbindung wieder)
+		verbindung_id INTEGER REFERENCES ki_verbindungen(id) ON DELETE SET NULL,
+		benutzt INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX ki_codes_user ON ki_codes(user_id);
+	CREATE INDEX ki_codes_verb ON ki_codes(verbindung_id);
+	CREATE TABLE ki_tokens (
+		token_hash TEXT PRIMARY KEY,
+		verbindung_id INTEGER NOT NULL REFERENCES ki_verbindungen(id) ON DELETE CASCADE,
+		art TEXT NOT NULL CHECK (art IN ('zugang','erneuern')),
+		expires_at INTEGER NOT NULL,
+		benutzt_am INTEGER
+	);
+	CREATE INDEX ki_tokens_verb ON ki_tokens(verbindung_id);
+
+	-- Plattform-Einstellungen (nur was von der Vorgabe abweicht, Vorgaben in einstellungen.js)
+	CREATE TABLE einstellungen (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL) WITHOUT ROWID;
 	`
 ];
 
@@ -281,6 +358,17 @@ for (let i = current; i < migrations.length; i++) {
 		db.exec(migrations[i]);
 		db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('version', ?)").run(String(i + 1));
 	})();
+}
+
+// Ab hier wird jede Änderung an Ideen, Aufgaben und Karten mitgeschrieben (nach den Migrationen, damit deren Umbauten nicht zählen)
+mitschriftAnschalten(db);
+
+/** Nächste freie Nummer für eine neue Person ('users'), Karte ('maps') oder Abteilung ('departments'). Eine einmal vergebene Nummer kommt nie wieder. */
+export function naechsteNummer(tabelle) {
+	if (!['users', 'maps', 'departments'].includes(tabelle)) throw new Error('Unbekannte Tabelle');
+	return db
+		.prepare(`UPDATE nummern SET letzte = MAX(letzte, (SELECT COALESCE(MAX(id), 0) FROM ${tabelle})) + 1 WHERE tabelle = ? RETURNING letzte`)
+		.get(tabelle).letzte;
 }
 
 /**

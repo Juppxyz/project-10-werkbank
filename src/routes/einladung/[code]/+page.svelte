@@ -12,6 +12,10 @@
 			<h1>Du bist eingeladen!</h1>
 			<p>Willkommen in der Werkbank. Melde dich mit Discord an, dann bist du dabei.</p>
 			<a class="knopf" href="/auth/discord" data-sveltekit-reload>Mit Discord anmelden</a>
+		{:else if data.pause}
+			<Block color="var(--stein-dunkel)" emoji="⏸️" size={72} />
+			<h1>Gerade Pause</h1>
+			<p>Im Moment kommt niemand Neues dazu. Heb den Link auf und versuch es später noch einmal.</p>
 		{:else}
 			<Block color="var(--stein-dunkel)" emoji="🕸️" size={72} />
 			<h1>Abgelaufen</h1>

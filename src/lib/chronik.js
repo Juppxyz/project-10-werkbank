@@ -23,12 +23,14 @@ export function chronikSatz(e, { mitKarte = false } = {}) {
 		case 'aufgeraeumt': return `hat den Ast ${zitat(e.text)} aufgeräumt${mal}${karte}`;
 		case 'karte_neu': return `hat die Karte ${zitat(e.map_title)} angelegt`;
 		case 'karte_geloescht': return `hat die Karte ${zitat(e.map_title)} gelöscht`;
+		case 'zurueckgenommen': return `hat ${e.anzahl === 1 ? 'eine Änderung' : `${e.anzahl} Änderungen`}${e.text ? ` von ${e.text}` : ''} zurückgenommen${karte}`;
+		case 'karte_zurueck': return mitKarte ? `hat die Karte ${zitat(e.map_title)} auf einen früheren Stand zurückgesetzt` : 'hat die Karte auf einen früheren Stand zurückgesetzt';
 		default: return `hat etwas getan${karte}`;
 	}
 }
 
 export const chronikSymbol = {
-	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', aussehen: '🔷', umgehaengt: '🪢', eingefuegt: '📋', wiederhergestellt: '↩️', geloescht: '🗑️', aufgabe: '⛏️', neu_angeordnet: '🧹', aufgeraeumt: '🧹', karte_neu: '🗺️', karte_geloescht: '🗑️'
+	idee_neu: '✨', umbenannt: '✏️', verschoben: '🧭', farbe: '🎨', aussehen: '🔷', umgehaengt: '🪢', eingefuegt: '📋', wiederhergestellt: '↩️', geloescht: '🗑️', aufgabe: '⛏️', neu_angeordnet: '🧹', aufgeraeumt: '🧹', karte_neu: '🗺️', karte_geloescht: '🗑️', zurueckgenommen: '⏪', karte_zurueck: '⏪'
 };
 
 /** „gerade eben", „vor 5 Min.", „heute 14:05", „gestern 09:12", „3. Dez., 18:40" */

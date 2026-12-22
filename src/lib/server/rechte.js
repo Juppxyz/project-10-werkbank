@@ -29,6 +29,13 @@ export function canEditMap(user, map, department) {
 	return canEditDepartment(user, department);
 }
 
+/** Karte löschen: persönliche der Besitzer, gemeinsame wer sie angelegt hat und noch mitarbeiten darf. Der Admin immer. */
+export function canDeleteMap(user, map, department) {
+	if (!user) return false;
+	if (user.role === 'admin' || map.owner_id === user.id) return true;
+	return !map.owner_id && map.created_by === user.id && canEditDepartment(user, department);
+}
+
 /** Beitrittsanfragen bestätigen: Admins und Mitglieder der Abteilung. */
 export function canApproveJoin(user, department) {
 	if (!user) return false;

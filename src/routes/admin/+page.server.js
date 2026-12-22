@@ -1,8 +1,10 @@
 // Admin-Bereich: Einladungen, Abteilungen, Rollen, Sperren.
 // Jede Funktion hier prüft selbst, ob ein Admin angemeldet ist (zusätzlich zu hooks.server.js).
 import { fail, error } from '@sveltejs/kit';
-import { db, detachNodes } from '#lib/server/db.js';
-import { randomToken, bootstrapAdmins } from '#lib/server/auth.js';
+import { db, detachNodes, naechsteNummer } from '#lib/server/db.js';
+import { randomToken, bootstrapAdmins, plattformIds, istPlattform } from '#lib/server/auth.js';
+import { ohneMitschrift } from '#lib/server/akteur.js';
+import { einstellungen } from '#lib/server/einstellungen.js';
 
 const istAdmin = (locals) => { if (locals.user?.role !== 'admin') error(403, 'Nur für den Admin.'); };
 const slugify = (s) =>
@@ -39,6 +41,8 @@ export function load({ url, locals }) {
 			)
 			.all(),
 		bootstrap: bootstrapAdmins(),
+		plattform: plattformIds(),
+		einladungenAn: einstellungen().einladungen_an,
 		now: Math.floor(Date.now() / 1000)
 	};
 }
@@ -53,6 +57,7 @@ export const actions = {
 	einladen: async ({ request, locals }) => {
 		istAdmin(locals);
 		const note = String((await request.formData()).get('note') || '').trim().slice(0, 80);
+		if (!einstellungen().einladungen_an) return fail(400, { fehler: 'Neue Leute sind gerade ausgeschaltet (Plattform-Einstellungen).' });
 		const offen = db.prepare('SELECT COUNT(*) AS c FROM invites WHERE used_at IS NULL AND expires_at > unixepoch()').get().c;
 		if (offen >= 20) return fail(400, { fehler: 'Schon 20 offene Einladungen. Widerrufe erst ein paar.' });
 		db.prepare('INSERT INTO invites (code, note, created_by, expires_at) VALUES (?, ?, ?, unixepoch() + 7*86400)').run(
@@ -84,15 +89,19 @@ export const actions = {
 		if (istFestAdmin(id)) return fail(400, { fehler: 'Diese Person steht in ADMIN_DISCORD_IDS. Erst dort austragen.' });
 		const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 		if (!u) return fail(404, { fehler: 'Gibt es nicht (mehr).' });
+		if (istPlattform(u)) return fail(400, { fehler: `${u.name} betreut die Plattform und lässt sich hier nicht sperren.` });
 		db.transaction(() => {
 			// Verbannen: diese Discord-ID kommt auch mit einer neuen Einladung nicht mehr rein
 			if (!u.discord_id.startsWith('dev:'))
 				db.prepare('INSERT OR IGNORE INTO banned (discord_id, name, banned_by) VALUES (?, ?, ?)').run(u.discord_id, u.name, locals.user.id);
 			// Persönliche Karten bleiben erhalten und werden zu gemeinsamen Karten
-			db.prepare('UPDATE maps SET owner_id = NULL WHERE owner_id = ?').run(id);
-			db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(id);
-			db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
-			db.prepare('DELETE FROM users WHERE id = ?').run(id);
+			// (nicht im Verlauf: das ist keine Arbeit an der Karte, auch nicht das Austragen aus den Aufgaben)
+			ohneMitschrift(() => {
+				db.prepare('UPDATE maps SET owner_id = NULL WHERE owner_id = ?').run(id);
+				db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(id);
+				db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+				db.prepare('DELETE FROM users WHERE id = ?').run(id);
+			});
 		})();
 	},
 	mitgliedEntfernen: async ({ request, locals }) => {
@@ -131,10 +140,10 @@ export const actions = {
 				return fail(400, { fehler: 'Diesen Namen gibt es schon (oder er ist reserviert).' });
 			db.transaction(() => {
 				const depId = Number(
-					db.prepare('INSERT INTO departments (slug, name, emoji, color, description) VALUES (?, ?, ?, ?, ?)')
-						.run(slug, name, emoji, color, description).lastInsertRowid
+					db.prepare('INSERT INTO departments (id, slug, name, emoji, color, description) VALUES (?, ?, ?, ?, ?, ?)')
+						.run(naechsteNummer('departments'), slug, name, emoji, color, description).lastInsertRowid
 				);
-				const mapId = Number(db.prepare("INSERT INTO maps (department_id, title) VALUES (?, 'Ideen-Sammlung')").run(depId).lastInsertRowid);
+				const mapId = Number(db.prepare("INSERT INTO maps (id, department_id, title) VALUES (?, ?, 'Ideen-Sammlung')").run(naechsteNummer('maps'), depId).lastInsertRowid);
 				db.prepare('INSERT INTO nodes (map_id, text, color) VALUES (?, ?, ?)').run(mapId, `${emoji} ${name}`, color);
 			})();
 		}

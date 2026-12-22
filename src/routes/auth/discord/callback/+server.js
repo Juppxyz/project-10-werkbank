@@ -1,8 +1,9 @@
 import { redirect, error } from '@sveltejs/kit';
-import { db } from '#lib/server/db.js';
+import { db, naechsteNummer } from '#lib/server/db.js';
 import {
 	createSession, cookieOptions, SESSION_COOKIE, STATE_COOKIE, INVITE_COOKIE,
-	bootstrapAdmins, validInvite, consumeInvite, isBanned, rateLimited, besucherIp } from '#lib/server/auth.js';
+	bootstrapAdmins, immerErlaubt, validInvite, consumeInvite, isBanned, rateLimited, besucherIp } from '#lib/server/auth.js';
+import { weiterNachLogin } from '#lib/server/weiter.js';
 
 /** Fehler, der die Anmeldung abbricht und zur Login-Seite mit Hinweis führt. */
 class LoginFehler extends Error {}
@@ -52,24 +53,25 @@ export async function GET(event) {
 		? `https://cdn.discordapp.com/avatars/${discordId}/${me.avatar}.png?size=128`
 		: null;
 	const istBootstrapAdmin = bootstrapAdmins().includes(discordId);
+	const ohneEinladung = immerErlaubt(discordId); // steht in der .env (Admin oder Plattform)
 
-	if (isBanned(discordId) && !istBootstrapAdmin) redirect(303, '/login?fehler=gesperrt');
+	if (isBanned(discordId) && !ohneEinladung) redirect(303, '/login?fehler=gesperrt');
 
 	let user = db.prepare('SELECT * FROM users WHERE discord_id = ?').get(discordId);
 	if (user) {
 		db.prepare('UPDATE users SET name = ?, avatar_url = ? WHERE id = ?').run(name, avatar, user.id);
 	} else {
 		const inviteCode = cookies.get(INVITE_COOKIE);
-		if (!istBootstrapAdmin && !validInvite(inviteCode)) redirect(303, '/login?fehler=keine-einladung');
+		if (!ohneEinladung && !validInvite(inviteCode)) redirect(303, '/login?fehler=keine-einladung');
 
 		try {
 			user = db.transaction(() => {
 				const id = Number(
-					db.prepare('INSERT INTO users (discord_id, name, avatar_url, role) VALUES (?, ?, ?, ?)')
-						.run(discordId, name, avatar, istBootstrapAdmin ? 'admin' : 'member').lastInsertRowid
+					db.prepare('INSERT INTO users (id, discord_id, name, avatar_url, role) VALUES (?, ?, ?, ?, ?)')
+						.run(naechsteNummer('users'), discordId, name, avatar, istBootstrapAdmin ? 'admin' : 'member').lastInsertRowid
 				);
 				// Einladung genau einmal verbrauchen; klappt das nicht, wird alles zurückgerollt.
-				if (!istBootstrapAdmin && !consumeInvite(inviteCode, id)) throw new LoginFehler();
+				if (!ohneEinladung && !consumeInvite(inviteCode, id)) throw new LoginFehler();
 				db.prepare('INSERT INTO memberships (user_id, department_id) SELECT ?, id FROM departments WHERE is_general = 1').run(id);
 				return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 			})();
@@ -85,5 +87,5 @@ export async function GET(event) {
 
 	const session = createSession(user.id);
 	cookies.set(SESSION_COOKIE, session.token, cookieOptions(session.expires));
-	redirect(303, '/');
+	redirect(303, weiterNachLogin(cookies));
 }

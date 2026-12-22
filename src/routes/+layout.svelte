@@ -34,6 +34,8 @@
 			<div class="ich">
 				<Avatar user={data.user} size={30} />
 				<span class="name">{data.user.name}</span>
+				{#if data.plattform}<a class="knopf holz klein" href="/plattform" title="Plattform-Einstellungen" aria-label="Plattform-Einstellungen">🔧</a>{/if}
+				{#if data.kiAn}<a class="knopf holz klein" href="/ki" title="Deine KI verbinden" aria-label="Deine KI verbinden">🤖</a>{/if}
 				<form method="POST" action="/logout"><button class="holz klein" title="Abmelden" aria-label="Abmelden">🚪</button></form>
 			</div>
 		</div>
@@ -82,15 +84,18 @@
 	}
 	.ich { display: flex; align-items: center; gap: .6rem; color: var(--text-hell); }
 	.ich form { margin: 0; }
+	.ich .name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	main { max-width: 1200px; margin: 0 auto; padding: 1.75rem 1.5rem 3rem; }
 	/* Etwas schmalere Fenster: Menü enger, Name weg, damit alles in eine Zeile passt */
-	@media (min-width: 1001px) and (max-width: 1100px) {
+	@media (min-width: 1041px) and (max-width: 1240px) {
 		.leiste { gap: 1rem; }
+		.ich { gap: .35rem; }
 		.ich .name { display: none; }
-		nav a { padding: .45em .6em; }
+		nav { gap: .1rem; }
+		nav a { padding: .45em; }
 	}
 	/* Schmale Fenster: Menü bekommt eine eigene Zeile unter Logo und Avatar */
-	@media (max-width: 1000px) {
+	@media (max-width: 1040px) {
 		.leiste { gap: .6rem 1rem; padding: .5rem .8rem; }
 		.ich { margin-left: auto; }
 		.ich .name { display: none; }
@@ -102,6 +107,7 @@
 		main { padding: 1.25rem .8rem 2rem; }
 	}
 	@media (max-width: 480px) {
+		.ich { gap: .35rem; }
 		nav { gap: 0; }
 		nav a { padding: .4em .45em; font-size: .88rem; }
 	}

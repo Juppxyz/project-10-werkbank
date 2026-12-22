@@ -3,7 +3,7 @@
 Die interne Plattform für unser Modpack-Team: Mindmaps, Aufgaben-Brett, Notizen, Mod-Liste und Abteilungen. Im Block-Look, angelehnt an das Minecraft-Inventar.
 Anmeldung nur über Discord und nur mit Einladung.
 
-## Was kann sie (Version 0.5)?
+## Was kann sie (Version 0.9)?
 
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
 - **Abteilungen** mit eigenem Block-Symbol (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
@@ -15,13 +15,17 @@ Anmeldung nur über Discord und nur mit Einladung.
 - **Notizen** pro Abteilung: einfache Textseiten für Regeln und Entscheidungen. Formatierung wie in Discord (`# Überschrift`, `- Punkt`, `- [ ] Häkchen`, `**fett**`, Links), mit Vorschau beim Schreiben. Speichern zwei Leute gleichzeitig, wird nichts still überschrieben: Die Seite fragt nach.
 - **Mod-Liste** für das ganze Team: Name, Version, Status (Geplant, Im Test, Drin, Raus), Link zu Modrinth oder CurseForge, GitHub-Repo, Abteilung, wer zuständig ist, eigene Kategorien (z. B. RPG, Technik, Quality of Life) und eine kurze Notiz. Beim Eintippen einer Kategorie schlägt die Werkbank die vorhandenen vor (auch bei anderer Schreibweise, Abkürzung oder Tippfehler), damit keine doppelten entstehen. Mit Filter nach Status, Abteilung und Kategorie und Suche.
 - **Team-Seite** mit allen Mitgliedern und ihrer Stufe (Holz bis Diamant, nach erledigten Aufgaben).
+- **Eigene KI verbinden**: Jede Person kann ihr Claude oder ChatGPT an die Werkbank hängen (🤖 oben rechts). Die KI liest dann Mindmaps, Aufgaben, Mods und Notizen, legt Aufgaben an, ändert sie und fügt Ideen in Mindmaps ein. Löschen kann sie nicht. Anleitung weiter unten.
+- **Verlauf und Zurücknehmen**: Jede Änderung an Mindmaps und Aufgaben wird 90 Tage lang aufgehoben. Man kann einzelne Änderungen zurücknehmen, alles von einer Person oder ihrer KI in einem Zeitraum, oder eine ganze Karte auf einen früheren Stand setzen. Was andere danach gemacht haben, bleibt stehen. Auch das Zurücknehmen lässt sich zurücknehmen.
 - **Admin-Bereich**: Einladungen erstellen, Abteilungen anlegen/ändern, Admins ernennen, Leute sperren (kommen auch mit neuer Einladung nicht mehr rein) und entsperren.
+- **Plattform-Einstellungen** (🔧 oben rechts, getrennt vom Admin): KI-Zugang, Anmeldung, verbundene KIs. Nur für Leute aus `PLATTFORM_DISCORD_IDS`.
 
 ### Schutz gegen Bots und Unfug
 
-- Ohne Einladung oder Eintrag in `ADMIN_DISCORD_IDS` kommt niemand rein, auch nicht mit Discord-Konto.
+- Ohne Einladung oder Eintrag in `ADMIN_DISCORD_IDS` oder `PLATTFORM_DISCORD_IDS` kommt niemand rein, auch nicht mit Discord-Konto.
 - Einladungslinks gelten einmal und 7 Tage. Wer gesperrt wird, kommt auch mit neuem Link nicht zurück.
 - Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person, 100 neue Notiz-Seiten und 200 neue Mods pro Tag und Person.
+- KIs: ausgeschaltet, bis die Plattform-Betreuung sie einschaltet. Nur Claude und ChatGPT, jeweils nach Anmeldung und Zustimmung. Höchstens 100 Änderungen pro Stunde und 300 pro Tag und Person (einstellbar), kein Löschen. In der Chronik und im Verlauf steht 🤖 dabei.
 - Links in Notizen und in der Mod-Liste gehen nur zu `http`/`https`-Adressen und öffnen sich in einem neuen Tab.
 - Cookies nur über HTTPS und nur für genau diese Subdomain (`__Host-`), Content-Security-Policy, HSTS, keine Einbettung in fremde Seiten, keine Suchmaschinen.
 
@@ -35,7 +39,11 @@ Anmeldung nur über Discord und nur mit Einladung.
 | Notizen einer Abteilung | alle | wie die Abteilung; löschen nur, wer die Seite angelegt hat, + Admin |
 | Mod-Liste | alle | alle; löschen nur, wer die Mod eingetragen hat, + Admin |
 | Aufgaben | alle | wie die Abteilung; löschen nur, wer die Aufgabe angelegt hat (die eigenen immer), + Admin |
+| Verlauf | alle | die eigenen Änderungen (und die der eigenen KI) zurücknehmen: jeder; eine gemeinsame Karte zurücksetzen: wer sie bearbeiten darf; sonst Admin |
 | Admin-Bereich | Admin | Admin |
+| Plattform-Einstellungen | nur `PLATTFORM_DISCORD_IDS` | nur `PLATTFORM_DISCORD_IDS` |
+
+Eine KI darf nie mehr als die Person, der sie gehört.
 
 Die Regeln stehen an einer Stelle: `src/lib/server/rechte.js`.
 
@@ -62,7 +70,7 @@ In Discord: Einstellungen > Erweitert > **Entwicklermodus** an. Dann Rechtsklick
 git clone git@github.com:Juppxyz/project-10-werkbank.git werkbank
 cd werkbank
 cp .env.example .env
-nano .env            # ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ADMIN_DISCORD_IDS eintragen
+nano .env            # ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ADMIN_DISCORD_IDS, PLATTFORM_DISCORD_IDS eintragen
 nano Caddyfile       # Subdomain eintragen
 docker compose up -d --build
 ```
@@ -77,6 +85,21 @@ Fertig. Unter `https://project-10.jupp.xyz` erscheint das Login. Du meldest dich
 git pull
 docker compose up -d --build
 ```
+
+### KI-Zugang einschalten
+
+1. In der `.env` auf dem Server die eigene Discord-ID eintragen: `PLATTFORM_DISCORD_IDS=123456789012345678`, dann `docker compose up -d`.
+2. In der Werkbank oben rechts auf 🔧 und „KIs dürfen sich verbinden“ anhaken. Danach sehen alle oben rechts das 🤖 mit der Anleitung.
+
+Ist etwas komisch: auf derselben Seite ausschalten, dann sind sofort alle KIs draußen. Unter „Was haben KIs geändert?“ kann man es zurücknehmen.
+
+### Admin übergeben
+
+1. Die neue Leitung meldet sich einmal an, dann im Admin-Bereich **Zum Admin**.
+2. In der `.env` die eigene ID aus `ADMIN_DISCORD_IDS` nehmen und die der neuen Leitung eintragen. In `PLATTFORM_DISCORD_IDS` bleibt die eigene ID stehen. Dann `docker compose up -d`.
+3. Die neue Leitung klickt im Admin-Bereich bei der alten auf **Admin entziehen**.
+
+Danach hat die alte Leitung nur noch die Plattform-Einstellungen. Die neue kann diese Seite nicht öffnen, sich das Recht nicht geben und niemanden aus `PLATTFORM_DISCORD_IDS` sperren.
 
 ### Sicherung
 
@@ -102,7 +125,18 @@ DEV_LOGIN=true npm run dev
 
 Dann <http://localhost:5173> öffnen. Mit `DEV_LOGIN=true` gibt es auf der Login-Seite ein Namensfeld, man braucht also kein Discord. Die erste Person wird Admin. Das funktioniert nur, wenn die Seite über `localhost` aufgerufen wird, auf dem Server also nie (trotzdem dort nicht einschalten).
 
+Für die Plattform-Einstellungen beim Ausprobieren: `DEV_LOGIN=true PLATTFORM_DISCORD_IDS=dev:Max npm run dev` und als „Max“ anmelden.
+
 Unter Windows (PowerShell): `$env:DEV_LOGIN="true"; npm run dev`
+
+## Die eigene KI verbinden
+
+Geht erst, wenn der KI-Zugang eingeschaltet ist. Die Adresse steht in der Werkbank unter 🤖, zum Beispiel `https://project-10.jupp.xyz/mcp`.
+
+- **Claude** (alle Abos, kostenlos nur ein eigener Connector): Einstellungen → Connectors → eigenen Connector hinzufügen, Adresse eintragen, verbinden, mit Discord anmelden, zustimmen.
+- **ChatGPT**: Im Browser unter `chatgpt.com/plugins` auf das Plus und einen eigenen MCP-Server hinzufügen. Laut OpenAI gehen lesen und schreiben nur mit Business, Enterprise und Edu, mit Pro nur lesen, kostenlos gar nicht (Stand Dezember 2026).
+
+Dann zum Beispiel: „Lies in der Werkbank die Mindmap Drachen und leg für die fünf wichtigsten Ideen Aufgaben an.“ Die Technik dahinter heißt MCP (Model Context Protocol).
 
 ## Mit KI weiterbauen
 

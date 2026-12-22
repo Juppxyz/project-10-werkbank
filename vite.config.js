@@ -9,6 +9,9 @@ export default {
 	plugins: [
 		sveltekit({
 			adapter: adapter(),
+			// Den Schutz gegen fremde Formulare (CSRF) macht src/hooks.server.js selbst, strenger als SvelteKit und mit
+			// Ausnahme der Adressen für die KI-Anmeldung. Die rufen fremde Server ohne Browser und ohne Cookies auf.
+			csrf: { trustedOrigins: ['*'] },
 			// Content-Security-Policy: der Browser lädt nur Skripte von der Werkbank selbst.
 			// Zweite Verteidigungslinie, falls jemals irgendwo Fremd-Code eingeschleust würde.
 			csp: {

@@ -48,6 +48,7 @@
 	<section class="chronik">
 		<h3>🕘 Chronik der Karten</h3>
 		<Chronik eintraege={data.chronik} mitKarte slug={d.slug} leerText="Noch nichts passiert. Leg los!" />
+		<p class="blass"><a href="/verlauf">⏪ Änderungen zurücknehmen</a></p>
 	</section>
 </div>
 

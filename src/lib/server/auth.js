@@ -1,6 +1,7 @@
 // Anmeldung: Sitzungen (Cookies), Einladungen, einfacher Schutz gegen Brute-Force und Spam.
 import { randomBytes, createHash } from 'node:crypto';
 import { db } from './db.js';
+import { einstellungen } from './einstellungen.js';
 
 // Auf dem Server (https) bekommen die Cookies das Präfix __Host-. Dann kann keine andere
 // Subdomain (z. B. irgendwas.jupp.xyz) diese Cookies setzen oder überschreiben.
@@ -10,14 +11,14 @@ const cookieName = (name) => (HTTPS ? `__Host-${name}` : name);
 export const SESSION_COOKIE = cookieName('werkbank_sitzung');
 export const STATE_COOKIE = cookieName('werkbank_oauth');
 export const INVITE_COOKIE = cookieName('werkbank_einladung');
-const SESSION_DAYS = 30;
+export const WEITER_COOKIE = cookieName('werkbank_weiter');
 
-const hash = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
+export const hash = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 export const randomToken = (bytes = 32) => randomBytes(bytes).toString('base64url');
 
 export function createSession(userId) {
 	const token = randomToken();
-	const expires = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
+	const expires = Math.floor(Date.now() / 1000) + einstellungen().sitzung_tage * 86400;
 	db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(hash(token), userId, expires);
 	return { token, expires: new Date(expires * 1000) };
 }
@@ -52,21 +53,28 @@ export function shortCookieOptions(maxAge) {
 	return { path: '/', httpOnly: true, sameSite: /** @type {const} */ ('lax'), ...SICHER, maxAge };
 }
 
+const idListe = (text) => (text || '').split(',').map((s) => s.trim()).filter(Boolean);
+
 // Admins aus der Umgebung (Discord-IDs, kommagetrennt). Wer hier steht, darf sich ohne Einladung anmelden.
-export function bootstrapAdmins() {
-	return (process.env.ADMIN_DISCORD_IDS || '')
-		.split(',')
-		.map((s) => s.trim())
-		.filter(Boolean);
-}
+export const bootstrapAdmins = () => idListe(process.env.ADMIN_DISCORD_IDS);
+
+/**
+ * Wer die Plattform betreut (Seite „Plattform“: KI-Zugang, Anmeldung). Steht absichtlich nur in der .env auf dem
+ * Server und hat nichts mit der Admin-Rolle zu tun: Ein Admin kann sich das Recht nicht geben, und wer hier steht,
+ * lässt sich nicht aussperren, auch ohne Admin zu sein.
+ */
+export const plattformIds = () => idListe(process.env.PLATTFORM_DISCORD_IDS);
+export const istPlattform = (user) => !!user?.discord_id && plattformIds().includes(user.discord_id);
+
+/** Diese Discord-ID kommt immer rein: ohne Einladung und auch, wenn sie jemand gesperrt hat. */
+export const immerErlaubt = (discordId) => bootstrapAdmins().includes(discordId) || plattformIds().includes(discordId);
 
 /** Eine Einladung gilt, solange sie nicht eingelöst (used_at) und nicht abgelaufen ist. */
-export function validInvite(code) {
-	if (!code) return null;
-	return (
-		db.prepare('SELECT * FROM invites WHERE code = ? AND used_at IS NULL AND expires_at > unixepoch()').get(code) ?? null
-	);
-}
+export const offeneEinladung = (code) =>
+	(code && db.prepare('SELECT * FROM invites WHERE code = ? AND used_at IS NULL AND expires_at > unixepoch()').get(code)) || null;
+
+/** Lässt sie sich gerade auch einlösen? (Neue Leute können auf der Plattform-Seite pausiert sein.) */
+export const validInvite = (code) => (einstellungen().einladungen_an ? offeneEinladung(code) : null);
 
 /**
  * Einladung verbrauchen. Gibt false zurück, wenn sie inzwischen schon benutzt wurde

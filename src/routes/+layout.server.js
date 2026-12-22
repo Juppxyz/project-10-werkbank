@@ -1,4 +1,6 @@
 import { db } from '#lib/server/db.js';
+import { istPlattform } from '#lib/server/auth.js';
+import { einstellungen } from '#lib/server/einstellungen.js';
 
 export function load({ locals }) {
 	const user = locals.user;
@@ -11,6 +13,8 @@ export function load({ locals }) {
 		.all(user.id);
 	return {
 		user: { id: user.id, name: user.name, avatar_url: user.avatar_url, color: user.color, role: user.role },
+		plattform: istPlattform(user), // darf in die Plattform-Einstellungen (nur für die Anzeige, geprüft wird dort)
+		kiAn: einstellungen().ki_an,
 		departments
 	};
 }

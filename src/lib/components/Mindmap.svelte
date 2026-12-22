@@ -15,6 +15,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { FORMEN, GROESSEN, SYMBOLE, FARBEN } from '../mindmap.js';
 	import { anordnen } from '../anordnen.js';
+	import { listeZuIdeen } from '../ideenliste.js';
 
 	/**
 	 * onDaten: wird mit jeder Antwort vom Server aufgerufen (z. B. für die Chronik daneben).
@@ -689,17 +690,7 @@
 
 	/** Eingerückten Text (z. B. eine Liste von ChatGPT) in Ideen verwandeln, ordentlich nach rechts aufgereiht. */
 	function ausText(text) {
-		const zeilen = text.replace(/\t/g, '    ').split(/\r?\n/).filter((z) => z.trim());
-		const liste = [];
-		const stapel = []; // { einzug, key }
-		for (const z of zeilen.slice(0, 500)) {
-			const einzug = z.match(/^\s*/)[0].length;
-			const inhalt = z.trim().replace(/^([-*•+]|\d+[.)])\s+/, '').replace(/^#+\s*/, '').replace(/\*\*(.+?)\*\*/g, '$1').slice(0, 300);
-			while (stapel.length && stapel.at(-1).einzug >= einzug) stapel.pop();
-			const key = `t${liste.length}`;
-			liste.push({ key, parent: stapel.at(-1)?.key ?? null, text: inhalt || '…', x: 0, y: 0, color: '#ffffff', shape: 'rund', size: 'm', icon: '', collapsed: 0 });
-			stapel.push({ einzug, key });
-		}
+		const liste = listeZuIdeen(text);
 		// einfache Baum-Anordnung: Tiefe nach rechts, Blätter untereinander
 		const kinder = new Map();
 		for (const k of liste) if (k.parent) (kinder.get(k.parent) ?? kinder.set(k.parent, []).get(k.parent)).push(k);
