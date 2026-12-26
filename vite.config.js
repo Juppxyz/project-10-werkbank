@@ -20,7 +20,7 @@ export default {
 					'default-src': ['self'],
 					'script-src': ['self'],
 					'style-src': ['self', 'unsafe-inline'],
-					'img-src': ['self', 'data:', 'https://cdn.discordapp.com'],
+					'img-src': ['self', 'data:', 'blob:', 'https://cdn.discordapp.com'],
 					'font-src': ['self'],
 					'connect-src': ['self'],
 					'frame-ancestors': ['none'],

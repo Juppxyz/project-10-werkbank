@@ -5,6 +5,7 @@ import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db.js';
 import { istPlattform, plattformIds, hash, SESSION_COOKIE } from '#lib/server/auth.js';
 import { einstellungen, einstellungenSpeichern } from '#lib/server/einstellungen.js';
+import { bilderBelegt } from '#lib/server/bilder.js';
 import { verbindungen, trennen, alleTrennen, adresse } from '#lib/server/ki.js';
 
 const nurPlattform = (locals) => { if (!istPlattform(locals.user)) error(403, 'Nur für die Plattform-Betreuung.'); };
@@ -16,6 +17,7 @@ export function load({ locals, url, cookies }) {
 		e: einstellungen(),
 		verbindungen: verbindungen(),
 		adresse: adresse(url.origin),
+		bilderMb: Math.ceil(bilderBelegt() / 1024 / 1024),
 		betreuung: plattformIds().map((id) => person.get(id)?.name ?? id),
 		admins: db.prepare("SELECT name FROM users WHERE role = 'admin' ORDER BY name COLLATE NOCASE").all().map((u) => u.name),
 		andereSitzungen: db.prepare('SELECT COUNT(DISTINCT user_id) AS c FROM sessions WHERE expires_at > unixepoch() AND user_id != ?').get(locals.user.id).c,

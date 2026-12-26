@@ -13,7 +13,7 @@ import { rateLimited } from '../auth.js';
 const NEU = '2026-07-28';
 const ALT = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const META = 'io.modelcontextprotocol/';
-const SERVER = { name: 'werkbank', title: 'Werkbank', version: '0.9.0' };
+const SERVER = { name: 'werkbank', title: 'Werkbank', version: '0.10.0' };
 const ANLEITUNG =
 	'Die Werkbank ist die interne Plattform eines kleinen Minecraft-Modpack-Teams: Mindmaps, Aufgaben, Mod-Liste und Notizen. ' +
 	'Beginne mit „uebersicht“. Alle Texte sind auf Deutsch, schreib auch neue Einträge auf Deutsch. ' +

@@ -59,3 +59,15 @@ export function canDeletePage(user, page, department) {
 	if (user.role === 'admin') return true;
 	return page.created_by === user.id && canEditDepartment(user, department);
 }
+
+/** Bild löschen: wer es hochgeladen hat (auch ohne Mitgliedschaft, es ist ja das eigene), oder der Admin. */
+export function canDeleteBild(user, bild) {
+	if (!user) return false;
+	return user.role === 'admin' || (bild.created_by != null && bild.created_by === user.id);
+}
+
+/** Termin löschen: wer ihn eingetragen hat, oder der Admin. Ändern und „fällt aus“ dürfen alle. */
+export function canDeleteTermin(user, termin) {
+	if (!user) return false;
+	return user.role === 'admin' || (termin.created_by != null && termin.created_by === user.id);
+}

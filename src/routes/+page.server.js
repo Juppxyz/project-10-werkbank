@@ -1,5 +1,6 @@
 import { db } from '#lib/server/db.js';
 import { listTasks } from '#lib/server/aufgaben.js';
+import { naechsteTermine } from '#lib/server/termine.js';
 
 export function load({ locals }) {
 	const meine = listTasks({ assigneeId: locals.user.id, includeDone: false, user: locals.user });
@@ -25,5 +26,5 @@ export function load({ locals }) {
 			 WHERE ? = 'admin' OR EXISTS (SELECT 1 FROM memberships m WHERE m.department_id = r.department_id AND m.user_id = ?)`
 		)
 		.get(locals.user.role, locals.user.id).c;
-	return { meine, karten, zahlen, anfragen };
+	return { meine, karten, zahlen, anfragen, kalender: naechsteTermine(5) };
 }

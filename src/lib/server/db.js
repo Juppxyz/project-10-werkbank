@@ -348,6 +348,60 @@ const migrations = [
 
 	-- Plattform-Einstellungen (nur was von der Vorgabe abweicht, Vorgaben in einstellungen.js)
 	CREATE TABLE einstellungen (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL) WITHOUT ROWID;
+	`,
+	// 12: Bilder in den Abteilungen und der gemeinsame Kalender
+	`
+	-- Die Bilder liegen mit in der Datenbank: so sind sie in jeder Sicherung dabei und verschwinden mit ihrer Abteilung.
+	-- Der Inhalt steht in einer eigenen Tabelle, damit Listen schnell bleiben. Nummern werden nie neu vergeben.
+	CREATE TABLE bilder (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+		titel TEXT NOT NULL DEFAULT '',
+		typ TEXT NOT NULL CHECK (typ IN ('png','jpeg','webp','gif')),
+		breite INTEGER NOT NULL,
+		hoehe INTEGER NOT NULL,
+		bytes INTEGER NOT NULL,              -- Platz für beide Größen zusammen
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX bilder_dep ON bilder(department_id, id);
+	CREATE INDEX bilder_creator ON bilder(created_by);
+	CREATE TABLE bild_daten (
+		bild_id INTEGER PRIMARY KEY REFERENCES bilder(id) ON DELETE CASCADE,
+		klein_typ TEXT CHECK (klein_typ IN ('png','jpeg','webp','gif')),
+		klein BLOB,                          -- Vorschau für die Übersicht, NULL = das Bild ist selbst klein genug
+		gross BLOB NOT NULL
+	);
+
+	-- Termine: Tag und Uhrzeit stehen so da, wie man sie sagt (deutsche Zeit, ohne Umrechnen). Darum verschiebt auch die
+	-- Zeitumstellung nichts. Von einem wiederkehrenden Termin gibt es nur eine Zeile, die Tage rechnet src/lib/termine.js aus.
+	CREATE TABLE termine (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		titel TEXT NOT NULL,
+		tag TEXT NOT NULL,                   -- 2026-12-31 (bei Wiederholung: der erste)
+		zeit TEXT,                           -- 19:30, NULL = ganztägig
+		ende_tag TEXT,                       -- nur bei mehreren Tagen
+		ende_zeit TEXT,                      -- früher als zeit und kein ende_tag = geht über Mitternacht
+		wiederholung TEXT NOT NULL DEFAULT '' CHECK (wiederholung IN ('','woche','zwei_wochen','monat','monat_wochentag','jahr')),
+		wiederholen_bis TEXT,                -- letzter möglicher Tag, NULL = immer weiter
+		ort TEXT NOT NULL DEFAULT '',
+		notiz TEXT NOT NULL DEFAULT '',
+		department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+		version INTEGER NOT NULL DEFAULT 1,  -- zählt hoch, damit sich zwei Leute nicht still überschreiben
+		created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX termine_dep ON termine(department_id);
+	CREATE INDEX termine_creator ON termine(created_by);
+	CREATE INDEX termine_upd ON termine(updated_by);
+	-- An diesem Tag fällt der Termin aus
+	CREATE TABLE termin_ausfall (
+		termin_id INTEGER NOT NULL REFERENCES termine(id) ON DELETE CASCADE,
+		tag TEXT NOT NULL,
+		PRIMARY KEY (termin_id, tag)
+	) WITHOUT ROWID;
 	`
 ];
 

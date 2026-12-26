@@ -73,6 +73,9 @@
 		<h3>Discord</h3>
 		<p class="klein">{data.discord.eingerichtet ? '✓ eingerichtet' : '⚠️ DISCORD_CLIENT_ID oder DISCORD_CLIENT_SECRET fehlt in der .env'}<br />
 			<span class="blass">Rückkehr-Adresse im Discord Developer Portal: <code>{data.discord.rueckkehr}</code></span></p>
+		<h3>Bilder</h3>
+		{@render zahlfeld('bilder_mb', 'höchstens', 'MB für alle zusammen', 20000)}
+		<p class="blass klein">Gerade belegt: {data.bilderMb} MB. Sie liegen in der Datenbank und damit auch in jeder Sicherung.</p>
 		<h3>Wer hat welche Rechte?</h3>
 		<p class="klein"><b>Plattform:</b> {data.betreuung.join(', ')}<br /><b>Admin:</b> {data.admins.join(', ') || 'niemand'}</p>
 		<p class="blass klein">Wer auf diese Seite darf, steht nur in der .env auf dem Server (<code>PLATTFORM_DISCORD_IDS</code>). Ein Admin kann das nicht ändern.</p>

@@ -8,6 +8,7 @@
 	const aufKarten = $derived(page.url.pathname === basis || page.url.pathname.includes('/karte/'));
 	const aufAufgaben = $derived(page.url.pathname.endsWith('/aufgaben'));
 	const aufNotizen = $derived(page.url.pathname.startsWith(basis + '/notizen'));
+	const aufBildern = $derived(page.url.pathname === basis + '/bilder');
 </script>
 
 <svelte:head><title>{d.name} · Werkbank</title></svelte:head>
@@ -27,9 +28,10 @@
 </section>
 
 <nav class="reiter" aria-label="Bereiche der Abteilung">
-	<a href={basis} class={{ 'aktiv': aufKarten }} aria-current={aufKarten ? 'page' : undefined}>🗺️ Mindmaps</a>
-	<a href="{basis}/aufgaben" class={{ 'aktiv': aufAufgaben }} aria-current={aufAufgaben ? 'page' : undefined}>⛏️ Aufgaben</a>
-	<a href="{basis}/notizen" class={{ 'aktiv': aufNotizen }} aria-current={aufNotizen ? 'page' : undefined}>📝 Notizen</a>
+	<a href={basis} class={{ 'aktiv': aufKarten }} aria-current={aufKarten ? 'page' : undefined}><span class="icon">🗺️</span> Mindmaps</a>
+	<a href="{basis}/aufgaben" class={{ 'aktiv': aufAufgaben }} aria-current={aufAufgaben ? 'page' : undefined}><span class="icon">⛏️</span> Aufgaben</a>
+	<a href="{basis}/notizen" class={{ 'aktiv': aufNotizen }} aria-current={aufNotizen ? 'page' : undefined}><span class="icon">📝</span> Notizen</a>
+	<a href="{basis}/bilder" class={{ 'aktiv': aufBildern }} aria-current={aufBildern ? 'page' : undefined}><span class="icon">🖼️</span> Bilder</a>
 </nav>
 
 <div class="inhalt">
@@ -55,9 +57,11 @@
 	}
 	.reiter a:hover { color: var(--weiss); background: var(--grund-3); }
 	.reiter a.aktiv { background: var(--flaeche); color: var(--text); border-color: var(--rand); box-shadow: inset 0 2px 0 var(--weiss); }
-	@media (max-width: 480px) {
-		.reiter { padding-left: .3rem; gap: .2rem; }
-		.reiter a { padding: .5em .6em .45em; font-size: .9rem; }
+	/* Schmal: Symbol über dem Wort, damit alle Reiter nebeneinander passen */
+	@media (max-width: 600px) {
+		.reiter { padding: 0 .3rem; gap: .2rem; }
+		.reiter a { padding: .4em .3em .35em; font-size: .85rem; flex: 1 1 0; text-align: center; }
+		.reiter .icon { display: block; }
 	}
 	.inhalt { position: relative; }
 </style>

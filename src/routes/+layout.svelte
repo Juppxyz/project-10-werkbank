@@ -25,6 +25,7 @@
 				<a href="/" class={{ 'aktiv': aktiv('/') }} aria-current={aktiv('/') ? 'page' : undefined}>🏠 Übersicht</a>
 				<a href="/a" class={{ 'aktiv': aktiv('/a') }} aria-current={aktiv('/a') ? 'page' : undefined}>🧱 Abteilungen</a>
 				<a href="/aufgaben" class={{ 'aktiv': aktiv('/aufgaben') }} aria-current={aktiv('/aufgaben') ? 'page' : undefined}>⛏️ Aufgaben</a>
+				<a href="/kalender" class={{ 'aktiv': aktiv('/kalender') }} aria-current={aktiv('/kalender') ? 'page' : undefined}>📅 Kalender</a>
 				<a href="/mods" class={{ 'aktiv': aktiv('/mods') }} aria-current={aktiv('/mods') ? 'page' : undefined}>🧩 Mods</a>
 				<a href="/leute" class={{ 'aktiv': aktiv('/leute') }} aria-current={aktiv('/leute') ? 'page' : undefined}>👥 Team</a>
 				{#if data.user.role === 'admin'}

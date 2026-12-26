@@ -154,7 +154,7 @@
 						<button class="holz klein speichern">Speichern</button>
 						{#if !d.is_general}
 							<button class="gefahr klein" formaction="?/abteilungLoeschen"
-								onclick={(e) => { if (!confirm(`Abteilung „${d.name}" mit allen Karten, Aufgaben und Notizen löschen?`)) e.preventDefault(); }}>🗑️ Löschen</button>
+								onclick={(e) => { if (!confirm(`Abteilung „${d.name}" mit allen Karten, Aufgaben, Notizen und Bildern löschen?`)) e.preventDefault(); }}>🗑️ Löschen</button>
 						{/if}
 					</div>
 				</div>

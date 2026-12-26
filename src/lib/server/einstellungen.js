@@ -21,7 +21,8 @@ const EINSTELLUNGEN = {
 	ki_pro_stunde: { vorgabe: '100', ...zahl(1, 2000) }, // Änderungen pro Person über ihre KIs
 	ki_pro_tag: { vorgabe: '300', ...zahl(1, 10000) },
 	einladungen_an: { vorgabe: '1', ...schalter }, // können neue Leute per Einladung dazukommen?
-	sitzung_tage: { vorgabe: '30', ...zahl(1, 90) } // so lange bleibt man angemeldet
+	sitzung_tage: { vorgabe: '30', ...zahl(1, 90) }, // so lange bleibt man angemeldet
+	bilder_mb: { vorgabe: '500', ...zahl(1, 20000) } // so viel Platz dürfen alle Bilder zusammen belegen
 };
 
 /** Alle Einstellungen als fertige Werte (true/false oder Zahl). */

@@ -1,6 +1,7 @@
 <script>
 	import Block from '#lib/components/Block.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { datumNah } from '#lib/termine.js';
 	let { data } = $props();
 
 	const gruesse = ['Willkommen zurück', 'Hallo', 'Moin', 'Servus', 'Glück auf'];
@@ -46,6 +47,24 @@
 			</ul>
 		{/if}
 		<a class="knopf klein holz" href="/aufgaben">Alle Aufgaben</a>
+	</section>
+
+	<section class="panel">
+		<h2>📅 Nächste Termine</h2>
+		{#if data.kalender.termine.length === 0}
+			<p class="blass">Gerade steht nichts an.</p>
+		{:else}
+			<ul class="liste punkte">
+				{#each data.kalender.termine as t (t.id + t.tag)}
+					<li>
+						<b>{t.tag < data.kalender.heute ? 'Läuft' : datumNah(t.tag, data.kalender.heute)}{#if t.zeit && t.tag >= data.kalender.heute}, {t.zeit}{/if}</b>
+						<a href="/kalender?monat={t.tag.slice(0, 7)}&termin={t.id}&tag={t.tag}">{t.titel}</a>
+						{#if t.dep_name}<span class="marke" style="background:{t.dep_color}">{t.dep_emoji} {t.dep_name}</span>{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<a class="knopf klein holz" href="/kalender">Kalender</a>
 	</section>
 
 	<section class="panel">

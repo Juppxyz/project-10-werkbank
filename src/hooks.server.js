@@ -16,6 +16,28 @@ const KI_ROUTEN = new Set([
 	'/[x+2e]well-known/oauth-protected-resource/[...pfad]', '/[x+2e]well-known/oauth-authorization-server/[...pfad]'
 ]);
 
+// So groß darf eine Anfrage sein. Nur beim Hochladen von Bildern gilt die größere Grenze aus docker-compose.yml (BODY_SIZE_LIMIT).
+const MAX_ANFRAGE = 256 * 1024;
+const BILD_ROUTE = '/a/[slug]/bilder';
+
+/** Ist die Anfrage zu groß? Steht die Größe nicht dabei (dürfen Browser und KI-Dienste weglassen), wird beim Lesen mitgezählt. */
+function zuGross(event, route) {
+	const { request } = event;
+	if (!request.body || route === BILD_ROUTE) return false;
+	const laenge = request.headers.get('content-length');
+	if (laenge != null) return Number(laenge) > MAX_ANFRAGE;
+	let gelesen = 0;
+	const zaehler = new TransformStream({
+		transform(stueck, weiter) {
+			gelesen += stueck.byteLength;
+			if (gelesen > MAX_ANFRAGE) weiter.error(new Error('Anfrage zu groß'));
+			else weiter.enqueue(stueck);
+		}
+	});
+	event.request = new Request(request, { body: request.body.pipeThrough(zaehler), duplex: 'half' });
+	return false;
+}
+
 setInterval(() => {
 	for (const aufraeumen of [cleanupSessions, verlaufAufraeumen, kiAufraeumen]) {
 		try {
@@ -37,6 +59,12 @@ function vonFremderSeite({ request, url }) {
 	return !request.headers.get('content-type')?.toLowerCase().startsWith('application/json');
 }
 
+/** Liest eine Angabe wie „6M“ so wie SvelteKit selbst (ohne Angabe gelten dort 512K). */
+function anfrageGrenze(wert) {
+	const faktor = { K: 1024, M: 1024 ** 2, G: 1024 ** 3 }[wert?.at(-1).toUpperCase()] ?? 1;
+	return wert ? Number(faktor > 1 ? wert.slice(0, -1) : wert) * faktor : 512 * 1024;
+}
+
 if (process.env.DEV_LOGIN === 'true') {
 	console.warn('⚠️  DEV_LOGIN ist an: Anmeldung ohne Discord ist möglich (nur über localhost). Auf dem Server ausschalten!');
 }
@@ -46,10 +74,14 @@ if (!process.env.PLATTFORM_DISCORD_IDS) {
 if (process.env.NODE_ENV === 'production' && !process.env.ORIGIN) {
 	console.warn('⚠️  ORIGIN ist nicht gesetzt. Bitte in der .env eintragen (z. B. https://project-10.jupp.xyz).');
 }
+if (process.env.NODE_ENV === 'production' && anfrageGrenze(process.env.BODY_SIZE_LIMIT) < 6 * 1024 * 1024) {
+	console.warn('ℹ️  BODY_SIZE_LIMIT ist kleiner als 6M. Größere Bilder lassen sich so nicht hochladen.');
+}
 
 /** @type {import('@sveltejs/kit/hooks').Handle} */
 export async function handle({ event, resolve }) {
 	const route = event.route.id ?? '';
+	if (zuGross(event, route)) return new Response('Das ist zu groß.', { status: 413 });
 	if (KI_ROUTEN.has(route) && !event.isRemoteRequest) {
 		event.locals.user = null;
 		return mitKopfzeilen(await resolve(event));

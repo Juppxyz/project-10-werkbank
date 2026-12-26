@@ -10,8 +10,9 @@ services:
       HOST_HEADER: x-forwarded-host
       ADDRESS_HEADER: x-forwarded-for
       XFF_DEPTH: "1"
-      # Maximale Größe einer Anfrage (Schutz gegen riesige Uploads)
-      BODY_SIZE_LIMIT: "256K"
+      # Maximale Größe einer Anfrage. So viel braucht ein Bild (höchstens 5 MB plus Vorschau);
+      # für alles andere erlaubt die Werkbank selbst nur 256 KB (src/hooks.server.js).
+      BODY_SIZE_LIMIT: "6M"
     volumes:
       # Alle Daten (die Datenbank) liegen in diesem Docker-Volume
       - werkbank_data:/data

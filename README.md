@@ -1,9 +1,9 @@
 # ⚒️ Werkbank
 
-Die interne Plattform für unser Modpack-Team: Mindmaps, Aufgaben-Brett, Notizen, Mod-Liste und Abteilungen. Im Block-Look, angelehnt an das Minecraft-Inventar.
+Die interne Plattform für unser Modpack-Team: Mindmaps, Aufgaben-Brett, Notizen, Bilder, Kalender, Mod-Liste und Abteilungen. Im Block-Look, angelehnt an das Minecraft-Inventar.
 Anmeldung nur über Discord und nur mit Einladung.
 
-## Was kann sie (Version 0.9)?
+## Was kann sie (Version 0.10)?
 
 - **Anmeldung mit Discord.** Neue Leute brauchen einen Einladungslink vom Admin (gilt 7 Tage, nur einmal). Bots und Fremde kommen nicht rein.
 - **Abteilungen** mit eigenem Block-Symbol (z. B. Allgemein, Design, Fantasy, Technik). Beitritt per Anfrage: ein Mitglied der Abteilung oder der Admin bestätigt. „Allgemein“ gehört allen.
@@ -13,6 +13,8 @@ Anmeldung nur über Discord und nur mit Einladung.
 - **Aufgaben-Brett** (Offen / In Arbeit / Fertig) pro Abteilung und gesamt. Karten ziehen, Leuten zuweisen, Klick auf die Karte öffnet sie. Löschen darf, wer die Aufgabe angelegt hat (und der Admin).
 - **Idee wird Aufgabe**: In der Mindmap eine Idee auswählen und „⛏️ Als Aufgabe“ klicken. Die Aufgabe landet im Brett der Abteilung, die Idee bekommt ein kleines ⛏️ (✅ wenn erledigt). Von der Aufgabe kommt man mit 🗺️ zurück zur Idee.
 - **Notizen** pro Abteilung: einfache Textseiten für Regeln und Entscheidungen. Formatierung wie in Discord (`# Überschrift`, `- Punkt`, `- [ ] Häkchen`, `**fett**`, Links), mit Vorschau beim Schreiben. Speichern zwei Leute gleichzeitig, wird nichts still überschrieben: Die Seite fragt nach.
+- **Bilder** pro Abteilung: Skizzen, Texturen, Screenshots. Hochladen per Knopf, Hineinziehen oder Strg+V, auch mehrere auf einmal und vom Handy. PNG, JPG, WebP und GIF. Große Fotos macht der Browser vorher kleiner, kleine Texturen bleiben unverändert und werden in harten Pixeln gezeigt. Angaben wie Ort und Kamera werden entfernt.
+- **Kalender** für das ganze Team: feste Termine mit Uhrzeit oder ganztägig, auch über mehrere Tage und wiederkehrend (jede Woche, alle zwei Wochen, jeden Monat, jedes Jahr). Einzelne Tage einer Reihe lassen sich auf „fällt aus“ setzen. Die nächsten fünf Termine stehen auf der Übersicht. Alle Uhrzeiten sind deutsche Zeit, die Zeitumstellung ändert nichts.
 - **Mod-Liste** für das ganze Team: Name, Version, Status (Geplant, Im Test, Drin, Raus), Link zu Modrinth oder CurseForge, GitHub-Repo, Abteilung, wer zuständig ist, eigene Kategorien (z. B. RPG, Technik, Quality of Life) und eine kurze Notiz. Beim Eintippen einer Kategorie schlägt die Werkbank die vorhandenen vor (auch bei anderer Schreibweise, Abkürzung oder Tippfehler), damit keine doppelten entstehen. Mit Filter nach Status, Abteilung und Kategorie und Suche.
 - **Team-Seite** mit allen Mitgliedern und ihrer Stufe (Holz bis Diamant, nach erledigten Aufgaben).
 - **Eigene KI verbinden**: Jede Person kann ihr Claude oder ChatGPT an die Werkbank hängen (🤖 oben rechts). Die KI liest dann Mindmaps, Aufgaben, Mods und Notizen, legt Aufgaben an, ändert sie und fügt Ideen in Mindmaps ein. Löschen kann sie nicht. Anleitung weiter unten.
@@ -24,9 +26,10 @@ Anmeldung nur über Discord und nur mit Einladung.
 
 - Ohne Einladung oder Eintrag in `ADMIN_DISCORD_IDS` oder `PLATTFORM_DISCORD_IDS` kommt niemand rein, auch nicht mit Discord-Konto.
 - Einladungslinks gelten einmal und 7 Tage. Wer gesperrt wird, kommt auch mit neuem Link nicht zurück.
-- Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person, 100 neue Notiz-Seiten und 200 neue Mods pro Tag und Person.
+- Bremsen: höchstens 20 Login-Versuche pro Minute und IP, 120 Änderungen pro Minute und Person, 300 neue Aufgaben pro Tag und Person, 100 Karten pro Person, 100 neue Notiz-Seiten, 100 Bilder, 100 Termine und 200 neue Mods pro Tag und Person.
 - KIs: ausgeschaltet, bis die Plattform-Betreuung sie einschaltet. Nur Claude und ChatGPT, jeweils nach Anmeldung und Zustimmung. Höchstens 100 Änderungen pro Stunde und 300 pro Tag und Person (einstellbar), kein Löschen. In der Chronik und im Verlauf steht 🤖 dabei.
-- Links in Notizen und in der Mod-Liste gehen nur zu `http`/`https`-Adressen und öffnen sich in einem neuen Tab.
+- Bilder: höchstens 5 MB pro Bild, 500 pro Abteilung und 500 MB für alle zusammen (einstellbar unter 🔧). Der Server nimmt nur echte Bilddateien an (geprüft am Inhalt, kein SVG) und zeigt sie nur Angemeldeten.
+- Links in Notizen, im Kalender und in der Mod-Liste gehen nur zu `http`/`https`-Adressen und öffnen sich in einem neuen Tab.
 - Cookies nur über HTTPS und nur für genau diese Subdomain (`__Host-`), Content-Security-Policy, HSTS, keine Einbettung in fremde Seiten, keine Suchmaschinen.
 
 ### Wer darf was?
@@ -37,6 +40,8 @@ Anmeldung nur über Discord und nur mit Einladung.
 | andere Abteilung | alle | Mitglieder der Abteilung + Admin (Beitritt auf Anfrage) |
 | persönliche Mindmap | alle | nur Besitzer |
 | Notizen einer Abteilung | alle | wie die Abteilung; löschen nur, wer die Seite angelegt hat, + Admin |
+| Bilder einer Abteilung | alle | hochladen und Titel ändern wie die Abteilung; löschen nur, wer das Bild hochgeladen hat, + Admin |
+| Kalender | alle | alle; löschen nur, wer den Termin eingetragen hat, + Admin |
 | Mod-Liste | alle | alle; löschen nur, wer die Mod eingetragen hat, + Admin |
 | Aufgaben | alle | wie die Abteilung; löschen nur, wer die Aufgabe angelegt hat (die eigenen immer), + Admin |
 | Verlauf | alle | die eigenen Änderungen (und die der eigenen KI) zurücknehmen: jeder; eine gemeinsame Karte zurücksetzen: wer sie bearbeiten darf; sonst Admin |
@@ -77,7 +82,7 @@ docker compose up -d --build
 
 Fertig. Unter `https://project-10.jupp.xyz` erscheint das Login. Du meldest dich als Erster an und bist Admin. Dann im **Admin-Bereich** Einladungen erstellen und per Discord verschicken.
 
-> Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen. Wichtig: Der Proxy muss die echte Besucher-IP mitschicken, bei nginx mit `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (sonst teilen sich alle Besucher eine Login-Bremse).
+> Läuft auf dem Server schon ein Reverse Proxy (nginx, Traefik, ...)? Dann den `caddy`-Block in `docker-compose.yml` löschen und den vorhandenen Proxy auf `127.0.0.1:3000` zeigen lassen. Wichtig: Der Proxy muss die echte Besucher-IP mitschicken, bei nginx mit `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (sonst teilen sich alle Besucher eine Login-Bremse). Und er muss Anfragen bis 6 MB durchlassen, sonst klappt das Hochladen von Bildern nicht (nginx: `client_max_body_size 6m;`). Startest du die Werkbank ohne Docker, gehört `BODY_SIZE_LIMIT=6M` zu den Umgebungsvariablen.
 
 ### Updates einspielen
 
@@ -103,7 +108,7 @@ Danach hat die alte Leitung nur noch die Plattform-Einstellungen. Die neue kann 
 
 ### Sicherung
 
-Alle Daten liegen in **einer Datei** (`werkbank.db`) im Docker-Volume `werkbank_data`. Zum Sichern:
+Alle Daten, auch die Bilder, liegen in **einer Datei** (`werkbank.db`) im Docker-Volume `werkbank_data`. Zum Sichern:
 
 ```bash
 docker compose exec werkbank node -e "require('better-sqlite3')('/data/werkbank.db').backup('/data/backup.db')"
